@@ -63,10 +63,16 @@ async function getEstoqueML(accessToken) {
     // busca detalhes em lote (multiget, máximo 20 por chamada na maioria das contas)
     for (let i = 0; i < ids.length; i += 20) {
       const lote = ids.slice(i, i + 20);
-      const detalhes = await axios.get('https://api.mercadolibre.com/items', {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        params: { ids: lote.join(',') },
-      });
+      let detalhes;
+      try {
+        detalhes = await axios.get('https://api.mercadolibre.com/items', {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          params: { ids: lote.join(',') },
+        });
+      } catch (err) {
+        console.error(`Falha no multiget do lote [${lote.join(',')}]:`, JSON.stringify(err.response?.data));
+        throw err;
+      }
 
       for (const entry of detalhes.data) {
         const item = entry.body;
