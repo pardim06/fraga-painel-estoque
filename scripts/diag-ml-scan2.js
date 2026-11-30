@@ -10,28 +10,19 @@ async function main() {
     headers: { Authorization: `Bearer ${token}` },
     params: { search_type: 'scan', limit: 100, status: 'active' },
   });
-  console.log('pagina 1 OK, scroll_id:', p1.data.scroll_id?.slice(0, 20) + '...', 'resultados:', p1.data.results?.length);
+  const ids = p1.data.results || [];
+  console.log('pagina 1 OK, resultados:', ids.length);
 
-  console.log('--- tentando pagina 2 COM status+scroll_id (igual o codigo atual) ---');
+  console.log('--- tentando multiget /items?ids=... (lote de 20) ---');
   try {
-    const p2a = await axios.get(`https://api.mercadolibre.com/users/${sellerId}/items/search`, {
+    const lote = ids.slice(0, 20);
+    const detalhes = await axios.get('https://api.mercadolibre.com/items', {
       headers: { Authorization: `Bearer ${token}` },
-      params: { search_type: 'scan', limit: 100, status: 'active', scroll_id: p1.data.scroll_id },
+      params: { ids: lote.join(',') },
     });
-    console.log('OK pagina2 com status+scroll:', p2a.data.results?.length);
+    console.log('OK multiget:', detalhes.data.length, 'itens');
   } catch (err) {
-    console.log('ERRO pagina2 com status+scroll:', err.response?.status, JSON.stringify(err.response?.data));
-  }
-
-  console.log('--- tentando pagina 2 SO com scroll_id (sem status/search_type) ---');
-  try {
-    const p2b = await axios.get(`https://api.mercadolibre.com/users/${sellerId}/items/search`, {
-      headers: { Authorization: `Bearer ${token}` },
-      params: { scroll_id: p1.data.scroll_id },
-    });
-    console.log('OK pagina2 so scroll:', p2b.data.results?.length);
-  } catch (err) {
-    console.log('ERRO pagina2 so scroll:', err.response?.status, JSON.stringify(err.response?.data));
+    console.log('ERRO multiget:', err.response?.status, JSON.stringify(err.response?.data));
   }
 }
 
