@@ -28,21 +28,23 @@ function aguardar(ms) {
 
 async function buscarIdsPorSaude(accessToken, sellerId, status) {
   const ids = [];
-  let offset = 0;
   const limit = 100;
+  let scrollId;
 
   while (true) {
+    // Paginação por offset foi bloqueada pela ML em 2026-11 (ResourceDeprecated);
+    // search_type=scan com scroll_id é o substituto oficial.
+    const params = { reputation_health_gauge: status, limit, search_type: 'scan' };
+    if (scrollId) params.scroll_id = scrollId;
     const resp = await axios.get(`https://api.mercadolibre.com/users/${sellerId}/items/search`, {
       headers: { Authorization: `Bearer ${accessToken}` },
-      params: { reputation_health_gauge: status, limit, offset },
+      params,
     });
 
     const resultados = resp.data?.results || [];
+    if (resultados.length === 0) break;
     ids.push(...resultados);
-
-    const total = resp.data?.paging?.total ?? resultados.length;
-    offset += limit;
-    if (offset >= total || resultados.length === 0) break;
+    scrollId = resp.data.scroll_id;
   }
 
   return ids;
