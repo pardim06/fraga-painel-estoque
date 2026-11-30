@@ -30,28 +30,35 @@ const TOLERANCIA = 0; // diferença mínima pra considerar divergência (0 = qua
 // Retorna um mapa { sku: quantidade_disponivel }
 async function getEstoqueML(accessToken) {
   const estoques = {};
-  let offset = 0;
-  const limit = 50;
+  const limit = 100;
   let totalIdsLidos = 0;
+  let scrollId;
+  let primeiraPagina = true;
 
   while (true) {
+    // A ML passou a bloquear a paginação antiga por offset nesse endpoint
+    // ("ResourceDeprecated" em 2026-11) — search_type=scan com scroll_id é
+    // o jeito atual de varrer a lista inteira sem limite de offset.
+    const params = { search_type: 'scan', limit, status: 'active' };
+    if (scrollId) params.scroll_id = scrollId;
+
     const resp = await axios.get(`https://api.mercadolibre.com/users/${ML_SELLER_ID}/items/search`, {
       headers: { Authorization: `Bearer ${accessToken}` },
-      params: { offset, limit, status: 'active' },
+      params,
     });
 
-    // Diagnostico: confirma que a paginacao esta pegando todos os anuncios
-    // ativos (o endpoint da ML as vezes trunca depois de offset 1000).
-    if (offset === 0) {
+    if (primeiraPagina) {
       console.log(`Paginação ML: paging.total=${resp.data.paging?.total}`);
+      primeiraPagina = false;
     }
 
     const ids = resp.data.results || [];
     totalIdsLidos += ids.length;
     if (ids.length === 0) {
-      console.log(`Paginação ML: parou em offset=${offset}, total de IDs lidos=${totalIdsLidos}`);
+      console.log(`Paginação ML: parou, total de IDs lidos=${totalIdsLidos}`);
       break;
     }
+    scrollId = resp.data.scroll_id;
 
     // busca detalhes em lote (multiget, máximo 20 por chamada na maioria das contas)
     for (let i = 0; i < ids.length; i += 20) {
@@ -86,8 +93,6 @@ async function getEstoqueML(accessToken) {
         }
       }
     }
-
-    offset += limit;
   }
 
   return estoques;

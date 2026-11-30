@@ -20,19 +20,23 @@ function aguardar(ms) {
 
 async function buscarTodosAtivos(accessToken) {
   const ids = [];
-  let offset = 0;
-  const limit = 50;
+  const limit = 100;
+  let scrollId;
 
   while (true) {
+    // Paginação por offset foi bloqueada pela ML em 2026-11 (ResourceDeprecated);
+    // search_type=scan com scroll_id é o substituto oficial.
+    const params = { search_type: 'scan', limit, status: 'active' };
+    if (scrollId) params.scroll_id = scrollId;
     const resp = await axios.get(`https://api.mercadolibre.com/users/${ML_SELLER_ID}/items/search`, {
       headers: { Authorization: `Bearer ${accessToken}` },
-      params: { offset, limit, status: 'active' },
+      params,
     });
 
     const resultados = resp.data.results || [];
     if (resultados.length === 0) break;
     ids.push(...resultados);
-    offset += limit;
+    scrollId = resp.data.scroll_id;
   }
 
   return ids;

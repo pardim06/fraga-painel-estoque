@@ -24,16 +24,21 @@ function aguardar(ms) {
 
 async function buscarItensCatalogo(accessToken) {
   const itensCatalogo = [];
-  let offset = 0;
-  const limit = 50;
+  const limit = 100;
+  let scrollId;
 
   while (true) {
+    // Paginação por offset foi bloqueada pela ML em 2026-11 (ResourceDeprecated);
+    // search_type=scan com scroll_id é o substituto oficial.
+    const params = { search_type: 'scan', limit, status: 'active' };
+    if (scrollId) params.scroll_id = scrollId;
     const resp = await axios.get(`https://api.mercadolibre.com/users/${ML_SELLER_ID}/items/search`, {
       headers: { Authorization: `Bearer ${accessToken}` },
-      params: { offset, limit, status: 'active' },
+      params,
     });
     const ids = resp.data.results || [];
     if (ids.length === 0) break;
+    scrollId = resp.data.scroll_id;
 
     for (let i = 0; i < ids.length; i += 20) {
       const lote = ids.slice(i, i + 20);
@@ -55,8 +60,6 @@ async function buscarItensCatalogo(accessToken) {
         }
       }
     }
-
-    offset += limit;
   }
 
   return itensCatalogo;
