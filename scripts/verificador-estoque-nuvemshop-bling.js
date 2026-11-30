@@ -21,9 +21,14 @@ const { getBlingAccessToken } = require('../lib/tokens');
 const { getEstoqueBling } = require('../lib/bling-estoque');
 const { nuvemshopGet, nuvemshopPut, aguardar } = require('../lib/nuvemshop-http');
 const { enviarNotificacao } = require('../lib/notificar');
-const { publicarDados, incrementarHistoricoMensal } = require('../lib/supabase-publicar');
+const { publicarDados, buscarDadosPublicados, incrementarHistoricoMensal } = require('../lib/supabase-publicar');
 
 const NUVEMSHOP_ACCESS_TOKEN = process.env.NUVEMSHOP_ACCESS_TOKEN;
+
+// Mesmo padrão do histórico de correções do ML (historico-correcoes.json):
+// guarda só os últimos 3 dias, mais recente primeiro.
+const HISTORICO_DIAS = 3;
+const HISTORICO_MAX = 300;
 
 // ===== ESTOQUE PUBLICADO NA NUVEMSHOP =====
 // Retorna um mapa { sku: { saldo, nome, productId, variantId, locationId } }.
@@ -186,6 +191,36 @@ async function salvarResultadoLocal({ totalSkusNuvemshop, divergencias, semSkuNo
   await publicarDados('resultado-nuvemshop.json', resultado);
 }
 
+// ===== HISTÓRICO DE CORREÇÕES (persiste entre execuções) =====
+// Mesma ideia do ML: depois que um item é corrigido, ele bate com o Bling e
+// some da lista de divergências no próximo ciclo — sem isso não sobraria
+// registro de que a correção aconteceu.
+async function registrarHistoricoCorrecoes(divergencias) {
+  const corrigidosAgora = divergencias.filter((d) => d.corrigido);
+
+  let historico = (await buscarDadosPublicados('historico-correcoes-nuvemshop.json')) || [];
+
+  const agora = new Date();
+  const limiteData = agora.getTime() - HISTORICO_DIAS * 24 * 60 * 60 * 1000;
+
+  const novasEntradas = corrigidosAgora.map((d) => ({
+    sku: d.sku,
+    nome: d.nome,
+    qtdAnteriorNuvemshop: d.qtdNuvemshop,
+    qtdNova: d.qtdBling,
+    dataHora: agora.toISOString(),
+  }));
+
+  historico = [...novasEntradas, ...historico]
+    .filter((h) => new Date(h.dataHora).getTime() >= limiteData)
+    .slice(0, HISTORICO_MAX);
+
+  await publicarDados('historico-correcoes-nuvemshop.json', historico);
+  if (novasEntradas.length > 0) {
+    console.log(`Histórico Nuvemshop atualizado: +${novasEntradas.length} correção(ões) registrada(s).`);
+  }
+}
+
 // ===== EXECUÇÃO =====
 async function rodarVerificacaoNuvemshop(estoqueBling) {
   if (!NUVEMSHOP_ACCESS_TOKEN) {
@@ -204,6 +239,7 @@ async function rodarVerificacaoNuvemshop(estoqueBling) {
   }
 
   await corrigirEstoqueNuvemshop(divergencias);
+  await registrarHistoricoCorrecoes(divergencias);
   await incrementarHistoricoMensal(divergencias.filter((d) => d.corrigido).length);
   await enviarAlertaRisco(divergencias);
   await salvarResultadoLocal({ totalSkusNuvemshop, divergencias, semSkuNoBling });
