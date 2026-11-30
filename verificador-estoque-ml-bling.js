@@ -152,7 +152,7 @@ async function corrigirEstoqueML(accessToken, divergencias) {
       try {
         await axios.put(
           `https://api.mercadolibre.com/items/${item.itemId}`,
-          { available_quantity: d.qtdBling },
+          { available_quantity: Math.max(0, d.qtdBling) },
           { headers: { Authorization: `Bearer ${accessToken}` } }
         );
         resultadosPorItem.push({ itemId: item.itemId, ok: true });
@@ -172,7 +172,7 @@ async function corrigirEstoqueML(accessToken, divergencias) {
     const falhas = resultadosPorItem.filter((r) => !r.ok);
     d.corrigido = falhas.length === 0;
     d.corrigidoDetalhe = d.corrigido
-      ? `${resultadosPorItem.length} anúncio(s) atualizado(s) para ${d.qtdBling}`
+      ? `${resultadosPorItem.length} anúncio(s) atualizado(s) para ${Math.max(0, d.qtdBling)}`
       : `Falha em ${falhas.length}/${resultadosPorItem.length} anúncio(s): ${falhas[0].erro}`;
 
     console.log(
@@ -258,7 +258,7 @@ async function registrarHistoricoCorrecoes(divergencias) {
     sku: d.sku,
     nome: d.nome,
     qtdAnteriorML: d.qtdML,
-    qtdNova: d.qtdBling,
+    qtdNova: Math.max(0, d.qtdBling),
     dataHora: agora.toISOString(),
   }));
 

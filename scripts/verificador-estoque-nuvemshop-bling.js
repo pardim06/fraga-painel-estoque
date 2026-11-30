@@ -207,7 +207,7 @@ async function registrarHistoricoCorrecoes(divergencias) {
     sku: d.sku,
     nome: d.nome,
     qtdAnteriorNuvemshop: d.qtdNuvemshop,
-    qtdNova: d.qtdBling,
+    qtdNova: Math.max(0, d.qtdBling),
     dataHora: agora.toISOString(),
   }));
 
