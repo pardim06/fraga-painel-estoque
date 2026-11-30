@@ -40,25 +40,32 @@ async function buscarItensCatalogo(accessToken) {
     if (ids.length === 0) break;
     scrollId = resp.data.scroll_id;
 
-    for (let i = 0; i < ids.length; i += 20) {
-      const lote = ids.slice(i, i + 20);
-      const detalhes = await axios.get('https://api.mercadolibre.com/items', {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        params: { ids: lote.join(','), attributes: 'id,title,price,permalink,catalog_listing,catalog_product_id' },
-      });
-
-      for (const entry of detalhes.data) {
-        const item = entry.body;
-        if (entry.code === 200 && item.catalog_listing && item.catalog_product_id) {
-          itensCatalogo.push({
-            itemId: item.id,
-            catalogProductId: item.catalog_product_id,
-            titulo: item.title,
-            preco: item.price,
-            link: item.permalink,
-          });
-        }
+    // A ML bloqueou ('ResourceDeprecated') o multiget /items?ids=... em
+    // 2026-11 — busca item por item (/items/{id}) em vez de em lote.
+    for (const id of ids) {
+      let item;
+      try {
+        const resp = await axios.get(`https://api.mercadolibre.com/items/${id}`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          params: { attributes: 'id,title,price,permalink,catalog_listing,catalog_product_id' },
+        });
+        item = resp.data;
+      } catch (err) {
+        console.error(`Falha ao buscar item ${id}:`, JSON.stringify(err.response?.data));
+        await aguardar(150);
+        continue;
       }
+
+      if (item.catalog_listing && item.catalog_product_id) {
+        itensCatalogo.push({
+          itemId: item.id,
+          catalogProductId: item.catalog_product_id,
+          titulo: item.title,
+          preco: item.price,
+          link: item.permalink,
+        });
+      }
+      await aguardar(150);
     }
   }
 

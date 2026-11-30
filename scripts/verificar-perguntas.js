@@ -8,6 +8,7 @@
 require('dotenv').config();
 const axios = require('axios');
 const { getMLAccessToken } = require('../lib/tokens');
+const { aguardar } = require('../lib/bling-http');
 const { publicarDados } = require('../lib/supabase-publicar');
 
 // Acima desse tempo sem resposta, a pergunta é destacada como atrasada no painel.
@@ -56,23 +57,24 @@ async function getPerguntasAbertas(accessToken) {
   return perguntas;
 }
 
-// Busca o título e o link público dos anúncios em lote, pra mostrar junto da pergunta.
+// Busca o título e o link público de cada anúncio, pra mostrar junto da pergunta.
+// A ML bloqueou ('ResourceDeprecated') o multiget /items?ids=... em 2026-11 —
+// busca item por item (/items/{id}) em vez de em lote.
 async function getInfoAnuncios(accessToken, itemIds) {
   const info = {};
   const idsUnicos = [...new Set(itemIds)];
 
-  for (let i = 0; i < idsUnicos.length; i += 20) {
-    const lote = idsUnicos.slice(i, i + 20);
-    const resp = await axios.get('https://api.mercadolibre.com/items', {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      params: { ids: lote.join(','), attributes: 'id,title,permalink' },
-    });
-
-    for (const entry of resp.data) {
-      if (entry.code === 200) {
-        info[entry.body.id] = { titulo: entry.body.title, link: entry.body.permalink };
-      }
+  for (const id of idsUnicos) {
+    try {
+      const resp = await axios.get(`https://api.mercadolibre.com/items/${id}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        params: { attributes: 'id,title,permalink' },
+      });
+      info[resp.data.id] = { titulo: resp.data.title, link: resp.data.permalink };
+    } catch (err) {
+      console.error(`Falha ao buscar item ${id}:`, JSON.stringify(err.response?.data));
     }
+    await aguardar(120);
   }
 
   return info;

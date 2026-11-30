@@ -84,19 +84,26 @@ function extrairAtributosPackage(attributes) {
   return porId;
 }
 
+// A ML bloqueou ('ResourceDeprecated') o multiget /items?ids=... em 2026-11 —
+// busca item por item (/items/{id}) em vez de em lote.
 async function buscarMedidas(accessToken, itemIds) {
   const itens = [];
 
-  for (let i = 0; i < itemIds.length; i += 20) {
-    const lote = itemIds.slice(i, i + 20);
-    const resp = await axios.get('https://api.mercadolibre.com/items', {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      params: { ids: lote.join(','), attributes: 'id,title,seller_custom_field,permalink,attributes,shipping' },
-    });
+  for (const id of itemIds) {
+    let item;
+    try {
+      const resp = await axios.get(`https://api.mercadolibre.com/items/${id}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        params: { attributes: 'id,title,seller_custom_field,permalink,attributes,shipping' },
+      });
+      item = resp.data;
+    } catch (err) {
+      console.error(`Falha ao buscar item ${id}:`, JSON.stringify(err.response?.data));
+      await aguardar(150);
+      continue;
+    }
 
-    for (const entry of resp.data) {
-      if (entry.code !== 200) continue;
-      const item = entry.body;
+    {
       const sku =
         item.seller_custom_field ||
         item.attributes?.find((a) => a.id === 'SELLER_SKU')?.value_name ||

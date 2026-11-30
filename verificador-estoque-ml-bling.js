@@ -60,27 +60,26 @@ async function getEstoqueML(accessToken) {
     }
     scrollId = resp.data.scroll_id;
 
-    // busca detalhes em lote (multiget, máximo 20 por chamada na maioria das contas)
-    for (let i = 0; i < ids.length; i += 20) {
-      const lote = ids.slice(i, i + 20);
-      let detalhes;
+    // A ML também bloqueou ('ResourceDeprecated') o multiget /items?ids=...
+    // em 2026-11, no meio de um rollout — confirmado batendo direto nela.
+    // Busca item por item (/items/{id}), endpoint mais básico e estável,
+    // com uma folga pequena entre chamadas.
+    for (const id of ids) {
+      let item;
       try {
-        detalhes = await axios.get('https://api.mercadolibre.com/items', {
+        const resp = await axios.get(`https://api.mercadolibre.com/items/${id}`, {
           headers: { Authorization: `Bearer ${accessToken}` },
-          params: { ids: lote.join(',') },
         });
+        item = resp.data;
       } catch (err) {
-        console.error(`Falha no multiget do lote [${lote.join(',')}]:`, JSON.stringify(err.response?.data));
-        throw err;
+        console.error(`Falha ao buscar item ${id}:`, JSON.stringify(err.response?.data));
+        continue;
       }
 
-      for (const entry of detalhes.data) {
-        const item = entry.body;
-        const sku =
-          item.seller_custom_field ||
-          item.attributes?.find((a) => a.id === 'SELLER_SKU')?.value_name;
-        if (!sku) continue;
-
+      const sku =
+        item.seller_custom_field ||
+        item.attributes?.find((a) => a.id === 'SELLER_SKU')?.value_name;
+      if (sku) {
         // Um mesmo SKU pode ter mais de um anúncio ativo (ex: clássico + premium,
         // ou republicação sem pausar o anterior). Guarda todos os item_id — a
         // correção automática precisa atualizar TODOS eles, não só um. Pra
@@ -98,6 +97,8 @@ async function getEstoqueML(accessToken) {
           };
         }
       }
+
+      await aguardar(120);
     }
   }
 

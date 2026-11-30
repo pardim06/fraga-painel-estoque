@@ -78,19 +78,21 @@ async function buscarDetalhePerformance(accessToken, itemId) {
   }
 }
 
+// A ML bloqueou ('ResourceDeprecated') o multiget /items?ids=... em 2026-11 —
+// busca item por item (/items/{id}) em vez de em lote.
 async function buscarInfoAnuncios(accessToken, itemIds) {
   const info = {};
-  for (let i = 0; i < itemIds.length; i += 20) {
-    const lote = itemIds.slice(i, i + 20);
-    const resp = await axios.get('https://api.mercadolibre.com/items', {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      params: { ids: lote.join(','), attributes: 'id,title,permalink' },
-    });
-    for (const entry of resp.data) {
-      if (entry.code === 200) {
-        info[entry.body.id] = { titulo: entry.body.title, link: entry.body.permalink };
-      }
+  for (const id of itemIds) {
+    try {
+      const resp = await axios.get(`https://api.mercadolibre.com/items/${id}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        params: { attributes: 'id,title,permalink' },
+      });
+      info[resp.data.id] = { titulo: resp.data.title, link: resp.data.permalink };
+    } catch (err) {
+      console.error(`Falha ao buscar item ${id}:`, JSON.stringify(err.response?.data));
     }
+    await aguardar(150);
   }
   return info;
 }
