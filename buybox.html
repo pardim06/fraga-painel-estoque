@@ -94,7 +94,7 @@
 
     <div id="conteudo"></div>
 
-    <footer>Painel interno · "catálogo" é a página de produto que vários vendedores disputam, só o primeiro da lista (ordenado pelo próprio algoritmo do ML) aparece em destaque pro comprador.</footer>
+    <footer>Painel interno · "catálogo" é a página de produto que vários vendedores disputam, só o primeiro da lista (ordenado pelo próprio algoritmo do ML) aparece em destaque pro comprador. Desde dez/2026 o Mercado Livre bloqueou o acesso ao nome/loja de quem está ganhando, só o preço fica disponível.</footer>
   </main>
 </div>
 
@@ -146,24 +146,24 @@
 
     if (lista.length > 0) {
       html += '<div class="table-scroll rise" style="animation-delay:.08s"><table><thead><tr>' +
-        '<th>Anúncio</th><th>Seu preço</th><th>Preço do vencedor</th><th>Concorrentes</th><th>Situação</th>' +
+        '<th>Anúncio</th><th>Seu preço</th><th>Preço do vencedor</th><th>Situação</th>' +
         '</tr></thead><tbody>';
 
       lista.forEach((item) => {
         const linkAbre = item.link
           ? '<a href="' + escapeHtml(item.link) + '" target="_blank" rel="noopener">' + escapeHtml(item.titulo) + '</a>'
           : escapeHtml(item.titulo);
+        const statusTexto = item.statusDetalhado || (item.ganhando === true ? 'Ganhando' : item.ganhando === false ? 'Perdendo' : 'Não verificado');
         const badge = item.ganhando === true
-          ? '<span class="status-badge ok">Ganhando</span>'
+          ? '<span class="status-badge ok">' + escapeHtml(statusTexto) + '</span>'
           : item.ganhando === false
-          ? '<span class="status-badge alert">Perdendo</span>'
-          : '<span class="status-badge neutral">Não verificado</span>';
+          ? '<span class="status-badge alert">' + escapeHtml(statusTexto) + '</span>'
+          : '<span class="status-badge neutral">' + escapeHtml(statusTexto) + '</span>';
 
         html += '<tr>' +
           '<td class="produto" style="max-width:280px" title="' + escapeHtml(item.titulo) + '">' + linkAbre + '</td>' +
           '<td>' + formatarPreco(item.preco) + '</td>' +
           '<td>' + (item.ganhando === false ? formatarPreco(item.precoVencedor) : '<span style="color:var(--ink-faint);">—</span>') + '</td>' +
-          '<td>' + (item.totalConcorrentes ?? '—') + '</td>' +
           '<td>' + badge + '</td>' +
           '</tr>';
       });

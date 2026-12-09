@@ -2,9 +2,19 @@
 //
 // Verifica, pra cada anúncio seu que participa de catálogo no Mercado Livre,
 // se você está ganhando a "vitrine" (buy box) ou se um concorrente assumiu —
-// e por qual preço. GET /products/{id}/items devolve todos os concorrentes
-// já ordenados pelo algoritmo do próprio ML (o primeiro da lista é quem está
-// ganhando); comparamos o seller_id de quem está em primeiro com o nosso.
+// e por qual preço. Usa GET /items/{id}/price_to_win (v2), que é a mesma
+// conta que o próprio ML usa internamente pra decidir quem ganha.
+//
+// Esse endpoint substituiu o GET /products/{id}/items que esse script usava
+// antes: a ML bloqueou esse último em algum momento antes de 2026-12
+// ("blocked_by":"PolicyAgent","code":"PA_UNAUTHORIZED_RESULT_FROM_POLICIES"),
+// confirmado em 20/20 produtos de catálogo testados, com e sem token. Isso
+// fazia o job nunca terminar (timeout de 30min, runs "cancelled" desde pelo
+// menos 2026-11-28) e por isso o painel ficou com preço/situação travados
+// numa foto antiga. Também não dá mais pra saber o NOME/loja de quem está
+// ganhando — a ML bloqueou (403, com e sem token) o acesso ao item e ao
+// vendedor concorrente também; price_to_win só devolve o preço do vencedor,
+// não quem ele é.
 //
 // Roda 1x/dia (encadeado no workflow de lista de compras) — posição de buy
 // box não muda de hora em hora o suficiente pra justificar checagem mais
@@ -35,6 +45,7 @@ async function buscarItensCatalogo(accessToken) {
     const resp = await axios.get(`https://api.mercadolibre.com/users/${ML_SELLER_ID}/items/search`, {
       headers: { Authorization: `Bearer ${accessToken}` },
       params,
+      timeout: 15000,
     });
     const ids = resp.data.results || [];
     if (ids.length === 0) break;
@@ -48,6 +59,7 @@ async function buscarItensCatalogo(accessToken) {
         const resp = await axios.get(`https://api.mercadolibre.com/items/${id}`, {
           headers: { Authorization: `Bearer ${accessToken}` },
           params: { attributes: 'id,title,price,permalink,catalog_listing,catalog_product_id' },
+          timeout: 15000,
         });
         item = resp.data;
       } catch (err) {
@@ -72,26 +84,39 @@ async function buscarItensCatalogo(accessToken) {
   return itensCatalogo;
 }
 
+// Status que a própria ML devolve em price_to_win — vertido pro que o
+// painel mostra. Qualquer status novo/desconhecido cai no fallback (mostra
+// o texto cru da ML em vez de quebrar).
+const STATUS_PT = {
+  winning: 'Ganhando',
+  sharing_first_place: 'Empatando em 1º',
+  competing: 'Disputando',
+};
+
 async function verificarBuyBox(accessToken, itemCatalogo) {
   try {
-    const resp = await axios.get(`https://api.mercadolibre.com/products/${itemCatalogo.catalogProductId}/items`, {
+    const resp = await axios.get(`https://api.mercadolibre.com/items/${itemCatalogo.itemId}/price_to_win`, {
       headers: { Authorization: `Bearer ${accessToken}` },
+      params: { version: 'v2' },
+      timeout: 15000,
     });
-    const concorrentes = resp.data.results || [];
-    if (concorrentes.length === 0) return { ...itemCatalogo, ganhando: true, precoVencedor: null, totalConcorrentes: 0 };
-
-    const vencedor = concorrentes[0];
-    const ganhando = String(vencedor.seller_id) === ML_SELLER_ID;
+    const dados = resp.data;
+    const ganhando = dados.status === 'winning';
+    const souOVencedor = dados.winner?.item_id === itemCatalogo.itemId;
 
     return {
       ...itemCatalogo,
+      // current_price é a mesma conta que a ML usa pra decidir a disputa —
+      // mais confiável que o "price" solto do /items (podem divergir).
+      preco: dados.current_price ?? itemCatalogo.preco,
       ganhando,
-      precoVencedor: ganhando ? null : vencedor.price,
-      totalConcorrentes: concorrentes.length,
+      statusDetalhado: STATUS_PT[dados.status] || dados.status || null,
+      precoVencedor: souOVencedor ? null : dados.winner?.price ?? null,
+      totalConcorrentes: null, // ML não expõe mais essa contagem nem o nome de quem ganha
     };
   } catch (err) {
     console.log(`Aviso: falha ao checar buy box do item ${itemCatalogo.itemId}: ${err.response?.status || err.message}`);
-    return { ...itemCatalogo, ganhando: null, precoVencedor: null, totalConcorrentes: null };
+    return { ...itemCatalogo, ganhando: null, statusDetalhado: null, precoVencedor: null, totalConcorrentes: null };
   }
 }
 
