@@ -143,10 +143,13 @@
 
     let html = '';
 
+    const ICONE_SAUDE = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M10 17.5s-6.5-3.9-6.5-8.9A3.6 3.6 0 0110 6.1a3.6 3.6 0 016.5 2.5c0 5-6.5 8.9-6.5 8.9z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+    const ICONE_ALERTA = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M10 3.2l7.5 13H2.5l7.5-13z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8.5v3.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="14.2" r="0.9" fill="currentColor"/></svg>';
+
     html += '<div class="kpi-grid rise">';
-    html += '  <div class="kpi-card' + (totalUnhealthy > 0 ? ' alert' : ' ok') + '">' +
+    html += '  <div class="kpi-card' + (totalUnhealthy > 0 ? ' alert' : ' ok') + '"><div class="icon-wrap">' + ICONE_SAUDE + '</div>' +
       '<div class="lbl">Perdendo exposição agora</div><div class="val">' + totalUnhealthy + '</div></div>';
-    html += '  <div class="kpi-card' + (totalWarning > 0 ? '' : ' ok') + '">' +
+    html += '  <div class="kpi-card' + (totalWarning > 0 ? '' : ' ok') + '"><div class="icon-wrap">' + ICONE_ALERTA + '</div>' +
       '<div class="lbl">Em alerta (ainda dá pra recuperar)</div><div class="val">' + totalWarning + '</div></div>';
     html += '</div>';
 

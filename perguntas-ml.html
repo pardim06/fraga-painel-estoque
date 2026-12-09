@@ -157,10 +157,14 @@
 
     let html = '';
 
+    const ICONE_PERGUNTA = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M3 4h14v9H8l-3.5 3V13H3V4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 8h6M7 10.5h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+    const ICONE_RELOGIO = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><path d="M10 6.2V10l3 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const ICONE_OK = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 10.2l2.3 2.3 4.2-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
     html += '<div class="kpi-grid rise">';
-    html += '  <div class="kpi-card' + (lista.length === 0 ? ' ok' : '') + '"><div class="lbl">Sem resposta agora</div><div class="val">' + lista.length + '</div></div>';
-    html += '  <div class="kpi-card' + (atrasadas > 0 ? ' alert' : ' ok') + '"><div class="lbl">Atrasadas (&gt;1h)</div><div class="val">' + (atrasadas ?? 0) + '</div></div>';
-    html += '  <div class="kpi-card ok"><div class="lbl">Dentro do prazo</div><div class="val">' + Math.max(0, dentroDoPrazo) + '</div></div>';
+    html += '  <div class="kpi-card' + (lista.length === 0 ? ' ok' : '') + '"><div class="icon-wrap">' + ICONE_PERGUNTA + '</div><div class="lbl">Sem resposta agora</div><div class="val">' + lista.length + '</div></div>';
+    html += '  <div class="kpi-card' + (atrasadas > 0 ? ' alert' : ' ok') + '"><div class="icon-wrap">' + ICONE_RELOGIO + '</div><div class="lbl">Atrasadas (&gt;1h)</div><div class="val">' + (atrasadas ?? 0) + '</div></div>';
+    html += '  <div class="kpi-card ok"><div class="icon-wrap">' + ICONE_OK + '</div><div class="lbl">Dentro do prazo</div><div class="val">' + Math.max(0, dentroDoPrazo) + '</div></div>';
     html += '</div>';
 
     html += '<div class="section-header rise" style="animation-delay:.06s; margin-top:24px;">';

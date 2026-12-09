@@ -196,12 +196,18 @@
 
     // ===== KPIs =====
     html += '<div class="kpi-grid rise">';
-    html += kpi('Pedidos em aberto (site)', resultado?.totalEmAberto ?? '—');
-    html += kpi('A cancelar', resultado?.totalCancelar ?? '—', resultado?.totalCancelar > 0 ? 'alert' : 'ok');
-    html += kpi('Aguardando prazo', resultado?.totalAguardar ?? '—');
-    html += kpi('Ignorados', resultado?.totalIgnorar ?? '—');
-    html += kpi('Cancelados (24h)', canceladosUltimas24h);
-    html += kpi('Unidades liberadas (última exec.)', resultado?.totalUnidadesLiberadas ?? '—');
+    const ICONE_PEDIDO = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M5 3h10v14l-5-2.5L5 17V3z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+    const ICONE_CANCELAR = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><path d="M7.3 7.3l5.4 5.4M12.7 7.3l-5.4 5.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+    const ICONE_PRAZO = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><path d="M10 6.2V10l3 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const ICONE_GENERICO = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="3" fill="currentColor"/></svg>';
+    const ICONE_ESTOQUE_LIBERADO = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M5.5 7h9l1 10.5a1 1 0 01-1 1.1H5.5a1 1 0 01-1-1.1L5.5 7z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 7V5.5a2.5 2.5 0 015 0V7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+
+    html += kpi('Pedidos em aberto (site)', resultado?.totalEmAberto ?? '—', null, ICONE_PEDIDO);
+    html += kpi('A cancelar', resultado?.totalCancelar ?? '—', resultado?.totalCancelar > 0 ? 'alert' : 'ok', ICONE_CANCELAR);
+    html += kpi('Aguardando prazo', resultado?.totalAguardar ?? '—', null, ICONE_PRAZO);
+    html += kpi('Ignorados', resultado?.totalIgnorar ?? '—', null, ICONE_GENERICO);
+    html += kpi('Cancelados (24h)', canceladosUltimas24h, null, ICONE_CANCELAR);
+    html += kpi('Unidades liberadas (última exec.)', resultado?.totalUnidadesLiberadas ?? '—', null, ICONE_ESTOQUE_LIBERADO);
     html += '</div>';
 
     if (resultado?.disjuntorAcionado) {
@@ -315,8 +321,8 @@
     document.getElementById('conteudo').innerHTML = html;
   }
 
-  function kpi(label, valor, classe) {
-    return '<div class="kpi-card' + (classe ? ' ' + classe : '') + '"><div class="lbl">' + label + '</div><div class="val">' + valor + '</div></div>';
+  function kpi(label, valor, classe, icone) {
+    return '<div class="kpi-card' + (classe ? ' ' + classe : '') + '">' + (icone ? '<div class="icon-wrap">' + icone + '</div>' : '') + '<div class="lbl">' + label + '</div><div class="val">' + valor + '</div></div>';
   }
 
   function configField(id, label, valor) {

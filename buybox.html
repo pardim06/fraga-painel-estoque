@@ -135,10 +135,13 @@
 
     let html = '';
 
+    const ICONE_ALVO = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="3.6" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="0.9" fill="currentColor"/></svg>';
+    const ICONE_CATALOGO = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M5.5 7h9l1 10.5a1 1 0 01-1 1.1H5.5a1 1 0 01-1-1.1L5.5 7z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 7V5.5a2.5 2.5 0 015 0V7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+
     html += '<div class="kpi-grid rise">';
-    html += '  <div class="kpi-card' + (totalPerdendo > 0 ? ' alert' : ' ok') + '">' +
+    html += '  <div class="kpi-card' + (totalPerdendo > 0 ? ' alert' : ' ok') + '"><div class="icon-wrap">' + ICONE_ALVO + '</div>' +
       '<div class="lbl">Perdendo o buy box</div><div class="val">' + totalPerdendo + '</div></div>';
-    html += '  <div class="kpi-card">' +
+    html += '  <div class="kpi-card"><div class="icon-wrap">' + ICONE_CATALOGO + '</div>' +
       '<div class="lbl">Total em catálogo</div><div class="val">' + totalCatalogo + '</div></div>';
     html += '</div>';
 

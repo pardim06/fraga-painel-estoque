@@ -280,10 +280,14 @@
     html += '  <span style="font-size:12.5px; color:var(--ink-faint);">Termômetro de reputação</span>';
     html += '</div>';
 
+    const ICONE_CONTA = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="7.5" r="3" stroke="currentColor" stroke-width="1.6"/><path d="M3.8 17c.7-3.2 3.4-5 6.2-5s5.5 1.8 6.2 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+    const ICONE_POWER = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M10 2l1.9 4.6 5 .4-3.8 3.3 1.2 4.9L10 12.7l-4.3 2.5 1.2-4.9L3.1 7l5-.4L10 2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+    const ICONE_VENDAS = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M5 3h10v14l-5-2.5L5 17V3z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+
     html += '<div class="kpi-grid rise" style="animation-delay:.03s">';
-    html += '  <div class="kpi-card"><div class="lbl">Conta</div><div class="val" style="font-size:18px;">' + (nickname || '—') + '</div></div>';
-    html += '  <div class="kpi-card"><div class="lbl">Power Seller</div><div class="val" style="font-size:18px;">' + (powerSeller || '—') + '</div></div>';
-    html += '  <div class="kpi-card"><div class="lbl">Vendas concluídas (60 dias)</div><div class="val">' + (metricas?.vendas60d ?? '—') + '</div></div>';
+    html += '  <div class="kpi-card"><div class="icon-wrap">' + ICONE_CONTA + '</div><div class="lbl">Conta</div><div class="val" style="font-size:18px;">' + (nickname || '—') + '</div></div>';
+    html += '  <div class="kpi-card"><div class="icon-wrap">' + ICONE_POWER + '</div><div class="lbl">Power Seller</div><div class="val" style="font-size:18px;">' + (powerSeller || '—') + '</div></div>';
+    html += '  <div class="kpi-card"><div class="icon-wrap">' + ICONE_VENDAS + '</div><div class="lbl">Vendas concluídas (60 dias)</div><div class="val">' + (metricas?.vendas60d ?? '—') + '</div></div>';
     html += '</div>';
     html += '<div class="updated-at rise" style="animation-delay:.05s; margin-top:10px; border-top:none; padding-top:0;">Última atualização: ' + formatarData(atualizadoEm) + '</div>';
 
