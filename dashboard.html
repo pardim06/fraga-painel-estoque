@@ -401,7 +401,7 @@
     const nomeMes = MES_NOME[String(hoje.getMonth() + 1).padStart(2, '0')] + '/' + hoje.getFullYear();
 
     if (realizado === null) {
-      return '<div class="placar-card rise"><div class="empty-mini">Faturamento do mês ainda não disponível — aparece depois da primeira execução do módulo MercadoLíder Platinum.</div></div>';
+      return '<div class="placar-card rise"><div class="empty-mini">Faturamento do mês ainda não disponível, aparece depois da primeira execução do módulo MercadoLíder Platinum.</div></div>';
     }
 
     if (meta <= 0) {

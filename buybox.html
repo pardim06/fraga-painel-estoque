@@ -94,7 +94,7 @@
 
     <div id="conteudo"></div>
 
-    <footer>Painel interno · "catálogo" é a página de produto que vários vendedores disputam — só o primeiro da lista (ordenado pelo próprio algoritmo do ML) aparece em destaque pro comprador.</footer>
+    <footer>Painel interno · "catálogo" é a página de produto que vários vendedores disputam, só o primeiro da lista (ordenado pelo próprio algoritmo do ML) aparece em destaque pro comprador.</footer>
   </main>
 </div>
 
@@ -125,7 +125,7 @@
     } catch (err) {
       document.getElementById('conteudo').innerHTML =
         '<div class="error-state">Não foi possível carregar os dados. O arquivo buybox-ml.json só existe depois da primeira execução do workflow "Buy Box ML".' +
-        '<span class="detail">' + err.message + '</span></div>';
+        '<span class="detail">' + escapeHtml(err.message) + '</span></div>';
     }
   }
 

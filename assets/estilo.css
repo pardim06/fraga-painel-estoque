@@ -654,6 +654,13 @@ td.num { color: var(--ink-dim); }
 }
 .empty-state svg { flex-shrink: 0; }
 
+.empty-mini {
+  padding: 18px 4px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-faint);
+}
+
 .loading-state, .error-state {
   padding: 32px 20px;
   text-align: center;

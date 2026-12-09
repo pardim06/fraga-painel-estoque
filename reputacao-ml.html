@@ -179,7 +179,7 @@
     } catch (err) {
       document.getElementById('conteudo').innerHTML =
         '<div class="error-state">Não foi possível carregar os dados de reputação. O arquivo reputacao-ml.json só existe depois da primeira execução do workflow "Verificar perguntas e reputação no Mercado Livre".' +
-        '<span class="detail">' + err.message + '</span></div>';
+        '<span class="detail">' + escapeHtml(err.message) + '</span></div>';
     }
   }
 

@@ -120,7 +120,7 @@
     } catch (err) {
       document.getElementById('conteudo').innerHTML =
         '<div class="error-state">Não foi possível carregar os dados. O arquivo medidas-ml.json só existe depois da primeira execução do workflow "Medidas dos anúncios ML".' +
-        '<span class="detail">' + err.message + '</span></div>';
+        '<span class="detail">' + escapeHtml(err.message) + '</span></div>';
     }
   }
 
