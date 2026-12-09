@@ -1,6 +1,6 @@
 // scripts/produtos-mes.js
 //
-// Produtos mais vendidos do mês (ML + Bagy, via Bling) — diferente do
+// Produtos mais vendidos do mês (ML + Nuvemshop + Shopee, via Bling) — diferente do
 // faturamento "ao vivo" (lib/faturamento-live.js, a cada 5min), isso
 // precisa abrir o DETALHE de cada pedido pra pegar os itens (a listagem
 // não traz), então é caro demais pra rodar com essa frequência. Roda 1x/dia
@@ -13,6 +13,7 @@ const { publicarDados } = require('../lib/supabase-publicar');
 const { LOJAS_ECOMMERCE } = require('../lib/lojas-ecommerce');
 
 const SITUACAO_CANCELADO = 12;
+const SITUACAO_EM_ABERTO = 6; // pedido ainda não confirmado/pago — não é venda
 const TOP_N = 10;
 
 async function buscarPedidosDoMes(blingToken) {
@@ -35,7 +36,7 @@ async function buscarPedidosDoMes(blingToken) {
     if (dados.length === 0) break;
 
     for (const p of dados) {
-      if (p.situacao?.id === SITUACAO_CANCELADO) continue;
+      if (p.situacao?.id === SITUACAO_CANCELADO || p.situacao?.id === SITUACAO_EM_ABERTO) continue;
       if (!LOJAS_ECOMMERCE.has(String(p.loja?.id))) continue;
       pedidos.push(p);
     }

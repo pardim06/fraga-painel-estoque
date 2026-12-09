@@ -7,7 +7,7 @@
 // não precisa de tempo real como o verificador de estoque.
 //
 // PREMISSAS (documentadas aqui de propósito — revise se algo não bater):
-// - Considera só pedidos de canais de e-commerce (ML + Bagy/site) — loja
+// - Considera só pedidos de canais de e-commerce (ML + Nuvemshop + Shopee) — loja
 //   física fica de fora de propósito, porque o estoque considerado aqui é
 //   só o do depósito "SITE / MERCADO LIVRE" (não o da loja física), e
 //   contar a saída da loja física infla a velocidade sem ter relação com
@@ -29,6 +29,7 @@ const { LOJAS_ECOMMERCE } = require('../lib/lojas-ecommerce');
 const BLING_DEPOSITO_ID = process.env.BLING_DEPOSITO_ID || '14887750294';
 
 const SITUACAO_CANCELADO = 12;
+const SITUACAO_EM_ABERTO = 6; // pedido ainda não confirmado/pago — não é venda
 
 const JANELA_DIAS = 90;
 const JANELA_RECENTE_DIAS = 30;
@@ -108,7 +109,7 @@ async function getPedidosVendas(token) {
     if (dados.length === 0) break;
 
     for (const p of dados) {
-      if (p.situacao?.id === SITUACAO_CANCELADO) continue;
+      if (p.situacao?.id === SITUACAO_CANCELADO || p.situacao?.id === SITUACAO_EM_ABERTO) continue;
       if (!LOJAS_ECOMMERCE.has(String(p.loja?.id))) continue;
       pedidos.push({ id: p.id, data: p.data });
     }
@@ -298,7 +299,7 @@ async function salvar(itens, totalPedidosAnalisados) {
       coberturaAlvoDias: COBERTURA_ALVO_DIAS,
       janelaAnaliseDias: JANELA_DIAS,
       janelaRecenteDias: JANELA_RECENTE_DIAS,
-      canalConsiderado: 'E-commerce (Mercado Livre + Bagy)',
+      canalConsiderado: 'E-commerce (Mercado Livre + Nuvemshop + Shopee)',
       criterioABC: 'faturamento',
     },
     resumo: {

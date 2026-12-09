@@ -18,6 +18,7 @@ const { publicarDados, buscarDadosPublicados } = require('../lib/supabase-public
 const { LOJAS_ECOMMERCE } = require('../lib/lojas-ecommerce');
 
 const SITUACAO_CANCELADO = 12;
+const SITUACAO_EM_ABERTO = 6; // pedido ainda não confirmado/pago — não é venda
 
 const META = {
   vendas60d: 1725,
@@ -73,7 +74,7 @@ async function buscarFaturamento(token, sellerId) {
   return { total60d, qtd60d, totalMes, qtdMes, mesAtual: inicioMes.toISOString().slice(0, 7) };
 }
 
-// ===== FATURAMENTO DO MÊS — E-COMMERCE (ML + Bagy), pro placar executivo =====
+// ===== FATURAMENTO DO MÊS — E-COMMERCE (ML + Nuvemshop + Shopee), pro placar executivo =====
 // Diferente de buscarFaturamento() acima (que é só ML, usado pro requisito
 // oficial do MercadoLíder Platinum), esse aqui é o "Realizado" que o dono
 // vê no dashboard — soma os dois canais de e-commerce, sem loja física.
@@ -100,7 +101,7 @@ async function buscarFaturamentoEcommerceMes(blingToken) {
     if (dados.length === 0) break;
 
     for (const p of dados) {
-      if (p.situacao?.id === SITUACAO_CANCELADO) continue;
+      if (p.situacao?.id === SITUACAO_CANCELADO || p.situacao?.id === SITUACAO_EM_ABERTO) continue;
       if (!LOJAS_ECOMMERCE.has(String(p.loja?.id))) continue;
       total += p.total || 0;
       quantidade++;
@@ -182,10 +183,10 @@ async function main() {
   const resultado = {
     atualizadoEm: new Date().toISOString(),
     powerSellerAtual: reputacao?.powerSeller || null,
-    // ML + Bagy (sem loja física) — é o "Realizado" que o placar executivo
-    // do dashboard mostra. O requisito "Faturamento (60 dias)" acima
-    // continua só ML, que é o que o MercadoLíder de fato exige.
-    faturamentoMesAtual: { mes: mesAtual, total: totalMesEcommerce, quantidade: qtdMesEcommerce, canal: 'E-commerce (ML + Bagy)' },
+    // ML + Nuvemshop + Shopee (sem loja física) — é o "Realizado" que o
+    // placar executivo do dashboard mostra. O requisito "Faturamento (60
+    // dias)" acima continua só ML, que é o que o MercadoLíder de fato exige.
+    faturamentoMesAtual: { mes: mesAtual, total: totalMesEcommerce, quantidade: qtdMesEcommerce, canal: 'E-commerce (ML + Nuvemshop + Shopee)' },
     requisitos,
     totalRequisitos: requisitos.length,
     totalFaltantes: faltantes.length,

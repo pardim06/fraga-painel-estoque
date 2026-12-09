@@ -29,13 +29,25 @@
   .kpi-grid.kpi-hero .kpi-card .val { font-size: 32px; }
 
   /* ---- gráfico de linha (faturamento ao longo do mês) ---- */
-  .line-chart-wrap { width: 100%; overflow-x: auto; }
-  .line-chart-wrap svg { width: 100%; height: 230px; min-width: 480px; display: block; }
+  .line-chart-wrap { width: 100%; overflow-x: auto; position: relative; }
+  .line-chart-wrap svg { width: 100%; aspect-ratio: 760 / 220; min-width: 480px; display: block; touch-action: none; }
   .line-chart-wrap .linha-area { fill: url(#gradFaturamento); }
-  .line-chart-wrap .linha-trace { fill: none; stroke: var(--ok); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-  .line-chart-wrap .linha-ponto { fill: var(--bg-panel); stroke: var(--ok); stroke-width: 2.5; }
+  .line-chart-wrap .linha-trace { fill: none; stroke: var(--ok); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .line-chart-wrap .linha-ponto { fill: var(--ok); }
+  .line-chart-wrap .linha-ponto-hover { fill: var(--ok); stroke: var(--bg-panel); stroke-width: 2; transition: opacity .1s; }
   .line-chart-wrap .linha-rotulo { font-size: 10.5px; fill: var(--ink-faint); }
+  .line-chart-wrap .linha-eixo-y { font-size: 10px; fill: var(--ink-faint); }
+  .line-chart-wrap .linha-valor-final { font-size: 11px; font-weight: 700; fill: var(--ink-dim); }
   .line-chart-wrap .linha-grade { stroke: var(--line); stroke-width: 1; }
+  .line-chart-wrap .linha-crosshair { stroke: var(--line-strong); stroke-width: 1; transition: opacity .1s; }
+  .chart-tooltip {
+    position: absolute; pointer-events: none; z-index: 5;
+    background: var(--bg-panel); border: 1px solid var(--line-strong); border-radius: 8px;
+    box-shadow: var(--shadow-md); padding: 6px 10px; font-size: 12px; white-space: nowrap;
+    transition: opacity .1s;
+  }
+  .chart-tooltip .tt-data { color: var(--ink-faint); font-size: 10.5px; }
+  .chart-tooltip .tt-valor { color: var(--ink); font-weight: 700; }
 
   .hbar-row { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
   .hbar-row:last-child { margin-bottom: 0; }
@@ -138,7 +150,7 @@
 
     <div id="conteudo"></div>
 
-    <footer>Painel interno · faturamento e pedidos somam Mercado Livre + Nuvemshop (sem loja física). Produtos mais vendidos atualizam 1x/dia.</footer>
+    <footer>Painel interno · faturamento e pedidos somam Mercado Livre + Nuvemshop + Shopee (sem loja física, só pedidos confirmados). Produtos mais vendidos atualizam 1x/dia.</footer>
   </main>
 </div>
 
@@ -171,7 +183,11 @@
     return diffDias + ' dias atrás';
   }
 
-  const CORES_CANAL = ['var(--ok)', 'var(--blue)', 'var(--warn)', 'var(--alert)'];
+  // Ordem fixa (nunca cíclica) — validada p/ não ficar parecida mesmo
+  // com daltonismo. Canal a mais que isso cai no cinza neutro.
+  const CORES_CANAL = ['#047857', '#257de0', '#c2410c'];
+  const COR_CANAL_EXTRA = 'var(--ink-faint)';
+  function corDoCanal(i) { return CORES_CANAL[i] || COR_CANAL_EXTRA; }
 
   async function buscar(chave) {
     try { return await buscarDados(chave); } catch { return null; }
@@ -193,49 +209,128 @@
     render(comercial, produtosMes);
   }
 
-  function graficoFaturamento(dias, porDia) {
-    const W = 800, H = 200, padTop = 14, padBottom = 22, padX = 10;
-    const plotH = H - padTop - padBottom;
+  // Geometria do gráfico — compartilhada entre o desenho estático
+  // (graficoFaturamento) e a camada de hover (inicializarGraficoFaturamento),
+  // pra não duplicar os números e desalinhar os dois.
+  const GRAFICO_W = 760, GRAFICO_H = 220, GRAFICO_PAD_TOP = 18, GRAFICO_PAD_BOTTOM = 26, GRAFICO_PAD_LEFT = 56, GRAFICO_PAD_RIGHT = 14;
+
+  function calcularPontosFaturamento(dias, porDia) {
+    const plotW = GRAFICO_W - GRAFICO_PAD_LEFT - GRAFICO_PAD_RIGHT;
+    const plotH = GRAFICO_H - GRAFICO_PAD_TOP - GRAFICO_PAD_BOTTOM;
     const n = dias.length;
-    const valores = dias.map((d) => porDia[d].total);
-    const max = Math.max(...valores, 1);
-
-    const x = (i) => n > 1 ? padX + (i / (n - 1)) * (W - padX * 2) : W / 2;
-    const y = (v) => padTop + (1 - v / max) * plotH;
-
+    const max = Math.max(...dias.map((d) => porDia[d].total), 1);
+    const x = (i) => n > 1 ? GRAFICO_PAD_LEFT + (i / (n - 1)) * plotW : GRAFICO_PAD_LEFT + plotW / 2;
+    const y = (v) => GRAFICO_PAD_TOP + (1 - v / max) * plotH;
     const pontos = dias.map((d, i) => ({ x: x(i), y: y(porDia[d].total), d, v: porDia[d].total }));
+    return { pontos, max, plotH };
+  }
+
+  function graficoFaturamento(dias, porDia) {
+    const { pontos, max, plotH } = calcularPontosFaturamento(dias, porDia);
+    const n = pontos.length;
 
     const linha = pontos.map((p, i) => (i === 0 ? 'M' : 'L') + p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ');
-    const area = linha + ' L' + pontos[pontos.length - 1].x.toFixed(1) + ',' + (H - padBottom) + ' L' + pontos[0].x.toFixed(1) + ',' + (H - padBottom) + ' Z';
+    const baseY = GRAFICO_H - GRAFICO_PAD_BOTTOM;
+    const area = linha + ' L' + pontos[n - 1].x.toFixed(1) + ',' + baseY + ' L' + pontos[0].x.toFixed(1) + ',' + baseY + ' Z';
 
     // Rotula nem todo ponto quando tem muito dia no mês, pra não embolar.
     const passoRotulo = n <= 10 ? 1 : Math.ceil(n / 8);
 
-    let svg = '<div class="line-chart-wrap"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">';
+    let svg = '<div class="line-chart-wrap"><svg id="svg-faturamento" viewBox="0 0 ' + GRAFICO_W + ' ' + GRAFICO_H + '">';
     svg += '<defs><linearGradient id="gradFaturamento" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" style="stop-color:var(--ok); stop-opacity:0.28"/>' +
+      '<stop offset="0%" style="stop-color:var(--ok); stop-opacity:0.12"/>' +
       '<stop offset="100%" style="stop-color:var(--ok); stop-opacity:0"/>' +
       '</linearGradient></defs>';
 
-    [0.25, 0.5, 0.75].forEach((f) => {
-      const ly = padTop + f * plotH;
-      svg += '<line class="linha-grade" x1="' + padX + '" y1="' + ly + '" x2="' + (W - padX) + '" y2="' + ly + '"/>';
+    // Grade + eixo Y (0 / metade / máximo) — sem isso o gráfico vira um
+    // desenho sem escala, impossível de ler o valor real.
+    [0, 0.5, 1].forEach((f) => {
+      const ly = GRAFICO_PAD_TOP + (1 - f) * plotH;
+      svg += '<line class="linha-grade" x1="' + GRAFICO_PAD_LEFT + '" y1="' + ly + '" x2="' + (GRAFICO_W - GRAFICO_PAD_RIGHT) + '" y2="' + ly + '"/>';
+      svg += '<text class="linha-eixo-y" x="' + (GRAFICO_PAD_LEFT - 8) + '" y="' + (ly + 3.5) + '" text-anchor="end">' + formatarMoeda(max * f, 0) + '</text>';
     });
 
     svg += '<path class="linha-area" d="' + area + '"/>';
     svg += '<path class="linha-trace" d="' + linha + '"/>';
 
     pontos.forEach((p, i) => {
-      svg += '<circle class="linha-ponto" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="3.5">' +
-        '<title>' + p.d.slice(8, 10) + '/' + p.d.slice(5, 7) + ': ' + formatarMoeda(p.v, 0) + '</title></circle>';
-      if (i % passoRotulo === 0 || i === pontos.length - 1) {
+      svg += '<circle class="linha-ponto" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="2.5"/>';
+      if (i % passoRotulo === 0 || i === n - 1) {
         const rotulo = p.d.slice(8, 10) + '/' + p.d.slice(5, 7);
-        svg += '<text class="linha-rotulo" x="' + p.x.toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle">' + rotulo + '</text>';
+        svg += '<text class="linha-rotulo" x="' + p.x.toFixed(1) + '" y="' + (GRAFICO_H - 8) + '" text-anchor="middle">' + rotulo + '</text>';
       }
     });
 
-    svg += '</svg></div>';
+    // Valor no fim da linha — rótulo direto, só no ponto que importa.
+    const ultimo = pontos[n - 1];
+    const ancora = ultimo.x > GRAFICO_W - 90 ? 'end' : 'start';
+    svg += '<text class="linha-valor-final" x="' + (ultimo.x + (ancora === 'end' ? -8 : 8)).toFixed(1) + '" y="' + Math.max(ultimo.y - 10, GRAFICO_PAD_TOP + 4).toFixed(1) + '" text-anchor="' + ancora + '">' + formatarMoeda(ultimo.v, 0) + '</text>';
+
+    // Crosshair + ponto de hover — começam invisíveis, a camada de
+    // interação (inicializarGraficoFaturamento) que acende no mousemove.
+    svg += '<line id="crosshair-faturamento" class="linha-crosshair" x1="0" y1="' + GRAFICO_PAD_TOP + '" x2="0" y2="' + baseY + '" style="opacity:0;"/>';
+    svg += '<circle id="hoverdot-faturamento" class="linha-ponto-hover" cx="0" cy="0" r="5" style="opacity:0;"/>';
+
+    svg += '</svg>';
+    svg += '<div class="chart-tooltip" id="tooltip-faturamento" style="opacity:0;"></div>';
+    svg += '</div>';
     return svg;
+  }
+
+  function inicializarGraficoFaturamento(dias, porDia) {
+    const svg = document.getElementById('svg-faturamento');
+    const crosshair = document.getElementById('crosshair-faturamento');
+    const hoverDot = document.getElementById('hoverdot-faturamento');
+    const tooltip = document.getElementById('tooltip-faturamento');
+    if (!svg || !crosshair || !hoverDot || !tooltip) return;
+
+    const { pontos } = calcularPontosFaturamento(dias, porDia);
+
+    function mover(evt) {
+      const rect = svg.getBoundingClientRect();
+      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+      const xSvg = ((clientX - rect.left) / rect.width) * GRAFICO_W;
+
+      let maisProximo = pontos[0];
+      let menorDist = Infinity;
+      pontos.forEach((p) => {
+        const dist = Math.abs(p.x - xSvg);
+        if (dist < menorDist) { menorDist = dist; maisProximo = p; }
+      });
+
+      crosshair.setAttribute('x1', maisProximo.x);
+      crosshair.setAttribute('x2', maisProximo.x);
+      crosshair.style.opacity = '1';
+      hoverDot.setAttribute('cx', maisProximo.x);
+      hoverDot.setAttribute('cy', maisProximo.y);
+      hoverDot.style.opacity = '1';
+
+      tooltip.textContent = '';
+      const linhaData = document.createElement('div');
+      linhaData.className = 'tt-data';
+      linhaData.textContent = maisProximo.d.slice(8, 10) + '/' + maisProximo.d.slice(5, 7);
+      const linhaValor = document.createElement('div');
+      linhaValor.className = 'tt-valor';
+      linhaValor.textContent = formatarMoeda(maisProximo.v, 0);
+      tooltip.appendChild(linhaData);
+      tooltip.appendChild(linhaValor);
+
+      const pctX = maisProximo.x / GRAFICO_W;
+      const pctY = maisProximo.y / GRAFICO_H;
+      tooltip.style.left = (pctX * 100) + '%';
+      tooltip.style.top = (pctY * 100) + '%';
+      tooltip.style.transform = 'translate(' + (pctX > 0.7 ? '-105%' : '12px') + ', -115%)';
+      tooltip.style.opacity = '1';
+    }
+
+    function sair() {
+      crosshair.style.opacity = '0';
+      hoverDot.style.opacity = '0';
+      tooltip.style.opacity = '0';
+    }
+
+    svg.addEventListener('pointermove', mover);
+    svg.addEventListener('pointerleave', sair);
   }
 
   function render(comercial, produtosMes) {
@@ -278,7 +373,7 @@
         const pct = Math.max((valor / maxCanal) * 100, 2);
         html += '<div class="hbar-row">' +
           '<div class="hbar-label">' + escapeHtml(c) + '</div>' +
-          '<div class="hbar-track"><div class="hbar-fill" style="width:' + pct + '%; background:' + CORES_CANAL[i % CORES_CANAL.length] + ';"></div></div>' +
+          '<div class="hbar-track"><div class="hbar-fill" style="width:' + pct + '%; background:' + corDoCanal(i) + ';"></div></div>' +
           '<div class="hbar-valor">' + formatarMoeda(valor, 0) + '</div>' +
           '</div>';
       });
@@ -323,6 +418,7 @@
     html += '<div class="updated-at rise" style="animation-delay:.18s; margin-top:16px; border-top:none; padding-top:0;">Última atualização: ' + formatarData(atualizadoEm) + '</div>';
 
     document.getElementById('conteudo').innerHTML = html;
+    if (dias.length > 0) inicializarGraficoFaturamento(dias, porDia);
   }
 
   verificarAcesso(carregar);
