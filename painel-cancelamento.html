@@ -106,7 +106,7 @@
     <div class="page-head rise">
       <div>
         <h1>Cancelamento de Pedidos</h1>
-        <div class="subtitle">Fraga Bike Shop · Nuvemshop (pagamento) × Bling (cancelamento) — loja do site</div>
+        <div class="subtitle">Fraga Bike Shop · Nuvemshop (pagamento) × Bling (cancelamento), loja do site</div>
       </div>
       <div class="badge-live" id="badge-status"><span class="dot"></span> …</div>
     </div>
@@ -183,7 +183,7 @@
 
     const badge = document.getElementById('badge-status');
     badge.innerHTML = config.ativo
-      ? '<span class="dot"></span> Ativo — ' + (config.modoSimulacao ? 'simulação' : 'REAL')
+      ? '<span class="dot"></span> Ativo, ' + (config.modoSimulacao ? 'simulação' : 'REAL')
       : '<span class="dot alert"></span> Pausado';
 
     const linhas = resultado?.linhas || [];
@@ -206,7 +206,7 @@
 
     if (resultado?.disjuntorAcionado) {
       html += '<div class="info-banner rise" style="background:var(--alert-bg); border-color:rgba(220,38,38,0.3); color:var(--alert);">' +
-        '<strong>Disjuntor de segurança acionado</strong> na última execução — mais de ' + escapeHtml(config.limiteDisjuntor) +
+        '<strong>Disjuntor de segurança acionado</strong> na última execução, mais de ' + escapeHtml(config.limiteDisjuntor) +
         ' pedido(s) seriam cancelados de uma vez. Nada foi cancelado automaticamente; revise a tabela abaixo antes de rodar manualmente.</div>';
     }
 
@@ -216,13 +216,13 @@
     html += '  <div class="toggle-row">';
     html += '    <button class="toggle-switch' + (config.ativo ? ' on' : '') + '" id="toggle-ativo" onclick="alternarAtivo()"></button>';
     html += '    <div class="toggle-label">Cancelamento automático<span class="sub">' +
-      (config.ativo ? 'Ativo — roda a cada ~10 min' : 'Pausado — só roda manualmente pelos botões abaixo') + '</span></div>';
+      (config.ativo ? 'Ativo, roda a cada ~10 min' : 'Pausado, só roda manualmente pelos botões abaixo') + '</span></div>';
     html += '  </div>';
 
     html += '  <div class="toggle-row" style="margin-top:14px;">';
     html += '    <button class="toggle-switch' + (!config.modoSimulacao ? ' on' : '') + '" id="toggle-modo" onclick="alternarModo()"></button>';
     html += '    <div class="toggle-label">Modo real (cancela de verdade)<span class="sub">' +
-      (config.modoSimulacao ? 'Hoje em SIMULAÇÃO — nenhum pedido é cancelado de verdade no automático' : 'ATENÇÃO: automático cancela pedidos de verdade') + '</span></div>';
+      (config.modoSimulacao ? 'Hoje em SIMULAÇÃO, nenhum pedido é cancelado de verdade no automático' : 'ATENÇÃO: automático cancela pedidos de verdade') + '</span></div>';
     html += '  </div>';
 
     html += '  <div class="config-grid">';
@@ -248,7 +248,7 @@
     html += '</div>';
 
     if (!resultado) {
-      html += '<div class="empty-state" style="color:var(--ink-faint);">Nenhuma execução registrada ainda — clique em "Rodar agora (simulação)" pra testar.</div>';
+      html += '<div class="empty-state" style="color:var(--ink-faint);">Nenhuma execução registrada ainda, clique em "Rodar agora (simulação)" pra testar.</div>';
     } else {
       const linhasFiltradas = filtroAcao === 'todos' ? linhas : linhas.filter((l) => l.acao === filtroAcao);
       if (linhasFiltradas.length === 0) {
@@ -382,7 +382,7 @@
   async function rodarSimulacao() {
     try {
       await dispararWorkflow({ acao: 'simular' });
-      mostrarAviso('Simulação disparada — atualize a página em ~1 minuto pra ver o resultado.');
+      mostrarAviso('Simulação disparada, atualize a página em ~1 minuto pra ver o resultado.');
     } catch (err) {
       mostrarAviso('Erro ao disparar: ' + err.message);
     }
@@ -405,7 +405,7 @@
     fecharModal();
     try {
       await dispararWorkflow({ acao: 'rodar_real' });
-      mostrarAviso('Cancelamento real disparado — atualize a página em ~1 minuto pra ver o resultado.');
+      mostrarAviso('Cancelamento real disparado, atualize a página em ~1 minuto pra ver o resultado.');
     } catch (err) {
       mostrarAviso('Erro ao disparar: ' + err.message);
     }
@@ -415,7 +415,7 @@
     if (!confirm('Reverter o pedido ' + pedidoId + ' de volta pra "Em aberto" no Bling?')) return;
     try {
       await dispararWorkflow({ acao: 'reverter', pedido_id: pedidoId });
-      mostrarAviso('Reversão disparada — atualize a página em alguns segundos.');
+      mostrarAviso('Reversão disparada, atualize a página em alguns segundos.');
     } catch (err) {
       mostrarAviso('Erro ao reverter: ' + err.message);
     }
