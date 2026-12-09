@@ -750,6 +750,83 @@ footer {
   color: var(--ink-faint);
 }
 
+/* ===== toggle (chave ativo/pausado) ===== */
+.toggle-row { display: flex; align-items: center; gap: 12px; }
+.toggle-switch {
+  position: relative;
+  width: 44px; height: 24px;
+  flex-shrink: 0;
+  background: var(--line-strong);
+  border-radius: 999px;
+  border: none;
+  cursor: pointer;
+  transition: background .15s;
+}
+.toggle-switch.on { background: var(--ok); }
+.toggle-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px; left: 3px;
+  width: 18px; height: 18px;
+  background: #fff;
+  border-radius: 999px;
+  transition: transform .15s;
+  box-shadow: var(--shadow-sm);
+}
+.toggle-switch.on::after { transform: translateX(20px); }
+.toggle-label { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.toggle-label .sub { display: block; font-size: 11.5px; font-weight: 400; color: var(--ink-faint); }
+
+/* ===== grade de configuração (prazos editáveis) ===== */
+.config-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+.config-field label {
+  display: block;
+  font-size: 11.5px;
+  color: var(--ink-dim);
+  margin-bottom: 6px;
+}
+.config-field input, .config-field select {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 13px;
+  outline: none;
+}
+.config-field input:focus, .config-field select:focus { border-color: var(--blue); }
+
+/* ===== modal de confirmação ===== */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(10,14,22,0.55);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 100;
+  padding: 20px;
+}
+.modal-card {
+  background: var(--bg-panel);
+  border-radius: 16px;
+  padding: 26px 28px;
+  max-width: 440px;
+  width: 100%;
+  box-shadow: var(--shadow-md);
+}
+.modal-card h3 {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: 17px;
+  color: var(--ink);
+}
+.modal-card p { font-size: 13.5px; color: var(--ink-dim); line-height: 1.5; margin: 0 0 20px; }
+.modal-card .actions { display: flex; gap: 10px; justify-content: flex-end; }
+
 @media (max-width: 860px) {
   .app-shell { flex-direction: column; }
   .sidebar {

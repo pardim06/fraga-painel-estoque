@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cancelamento de Pedidos · Fraga Bike Shop</title>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="stylesheet" href="assets/estilo.css">
+<style>
+  .aviso-flutuante {
+    position: fixed; bottom: 20px; right: 20px; z-index: 90;
+    background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 10px;
+    font-size: 13px; box-shadow: var(--shadow-md); max-width: 320px;
+  }
+  .filtro-row { display: flex; align-items: center; gap: 8px; }
+  .filtro-row select, .filtro-row input {
+    padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line-strong);
+    background: var(--bg); color: var(--ink); font-size: 12.5px; outline: none;
+  }
+  .btn-sm {
+    padding: 5px 11px; border-radius: 7px; border: 1px solid var(--line-strong);
+    background: var(--bg-panel); color: var(--ink); font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .btn-sm:hover { border-color: var(--blue); }
+  .btn-sm.danger { color: var(--alert); border-color: rgba(220,38,38,0.3); }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/supabase-auth.js"></script>
+<script src="assets/github-dispatch.js"></script>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a href="index.html" class="sidebar-logo">
+      <img src="assets/logo-fraga.png" alt="Fraga Bike Shop">
+      <div>
+        <div class="name">Fraga Bike Shop</div>
+        <div class="tag">Sistema Interno</div>
+      </div>
+    </a>
+
+    <div class="sidebar-label">Módulos</div>
+    <nav class="sidebar-nav">
+      <a href="index.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M3 9.5L10 3l7 6.5M5 8.2V17h4v-5h2v5h4V8.2" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+        Início
+      </a>
+      <a href="dashboard.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><rect x="2" y="10" width="4" height="8" rx="1" stroke="currentColor" stroke-width="1.6"/><rect x="8" y="5" width="4" height="13" rx="1" stroke="currentColor" stroke-width="1.6"/><rect x="14" y="2" width="4" height="16" rx="1" stroke="currentColor" stroke-width="1.6"/></svg>
+        Dashboard
+      </a>
+      <a href="painel-comercial.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M3 16.5h14M5 16.5V10m4.5 6.5V6.5m4.5 10V4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Painel Comercial
+      </a>
+      <a href="painel-estoque.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M5.5 7h9l1 10.5a1 1 0 01-1 1.1H5.5a1 1 0 01-1-1.1L5.5 7z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 7V5.5a2.5 2.5 0 015 0V7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        Estoque Mercado Livre
+      </a>
+      <a href="painel-nuvemshop.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M3 6l7-3.5L17 6v8l-7 3.5L3 14V6z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M3 6l7 3.5L17 6M10 9.5V17.5" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        Estoque Nuvemshop
+      </a>
+      <a href="painel-shopee.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M5 8h10l.8 8.5a1.3 1.3 0 01-1.3 1.5H5.5a1.3 1.3 0 01-1.3-1.5L5 8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 8a3 3 0 016 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M8 12.2c.5.6 1.1.9 2 .9s1.5-.3 2-.9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Estoque Shopee
+      </a>
+      <a href="painel-cancelamento.html" class="active">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><path d="M7.3 7.3l5.4 5.4M12.7 7.3l-5.4 5.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        Cancelamento de Pedidos
+      </a>
+      <a href="perguntas-ml.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M3 4h14v9H8l-3.5 3V13H3V4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 8h6M7 10.5h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        Perguntas ML
+      </a>
+      <a href="lista-compras.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M5 3h10v14l-5-2.5L5 17V3z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 7h5M7.5 10h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        Lista de Compras
+      </a>
+      <a href="reputacao-ml.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 2l1.9 4.6 5 .4-3.8 3.3 1.2 4.9L10 12.7l-4.3 2.5 1.2-4.9L3.1 7l5-.4L10 2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        Reputação ML
+      </a>
+      <a href="saude-anuncios.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 17.5s-6.5-3.9-6.5-8.9A3.6 3.6 0 0110 6.1a3.6 3.6 0 016.5 2.5c0 5-6.5 8.9-6.5 8.9z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        Saúde dos Anúncios
+      </a>
+      <a href="medidas.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 2.5l6 2.2v4.8c0 4.3-2.6 7.6-6 8.5-3.4-.9-6-4.2-6-8.5V4.7l6-2.2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.3 10l2 2 3.4-3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Medidas
+      </a>
+      <a href="buybox.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="3.6" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="0.9" fill="currentColor"/></svg>
+        Buy Box
+      </a>
+      <a href="assistente-ia.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M3 4h14v9H8l-3.5 3V13H3V4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 8.2l1.2 1.2 3-3.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Assistente IA
+      </a>
+    </nav>
+
+    <div class="sidebar-foot">Painel interno<br>Fraga Bike Shop</div>
+  </aside>
+
+  <main class="content">
+    <div class="page-head rise">
+      <div>
+        <h1>Cancelamento de Pedidos</h1>
+        <div class="subtitle">Fraga Bike Shop · Nuvemshop (pagamento) × Bling (cancelamento) — loja do site</div>
+      </div>
+      <div class="badge-live" id="badge-status"><span class="dot"></span> …</div>
+    </div>
+
+    <div id="conteudo"></div>
+
+    <footer>Painel interno · nunca cancela pedido pago/autorizado · leitura da Nuvemshop, escrita só no Bling</footer>
+  </main>
+</div>
+
+<div id="modal-confirmar" class="modal-overlay" style="display:none;">
+  <div class="modal-card">
+    <h3>Confirmar cancelamento real</h3>
+    <p id="modal-texto"></p>
+    <div class="actions">
+      <button class="btn-export" onclick="fecharModal()">Cancelar</button>
+      <button class="btn-export primary" onclick="confirmarRodarReal()">Sim, cancelar de verdade</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let configAtual = null;
+  let resultadoAtual = null;
+  let historicoAtual = [];
+  let filtroAcao = 'todos';
+  let buscaHistorico = '';
+
+  async function carregar() {
+    renderCarregando();
+    const [config, resultado, historico] = await Promise.all([
+      buscarDados('cancelamento-config.json'),
+      buscarDados('cancelamento-resultado.json'),
+      buscarDados('cancelamento-historico.json'),
+    ]);
+    configAtual = config || { ativo: false, modoSimulacao: true, prazoPixMin: 60, prazoCartaoMin: 300, prazoBoletoMin: 7200, janelaBuscaDias: 14, limiteDisjuntor: 30 };
+    resultadoAtual = resultado;
+    historicoAtual = historico || [];
+    renderPainel();
+  }
+
+  function renderCarregando() {
+    document.getElementById('conteudo').innerHTML = '<div class="loading-state">Carregando…</div>';
+  }
+
+  function escapeHtml(texto) {
+    const div = document.createElement('div');
+    div.textContent = texto ?? '';
+    return div.innerHTML;
+  }
+
+  function formatarData(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '—';
+    return d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  }
+
+  function formatarMoeda(v) {
+    if (v === null || v === undefined) return '—';
+    return Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  function statusBadgeAcao(acao) {
+    const mapa = { cancelar: 'alert', aguardar: 'warn', ignorar: 'neutral' };
+    const rotulo = { cancelar: 'Cancelar', aguardar: 'Aguardar', ignorar: 'Ignorar' };
+    return '<span class="status-badge ' + (mapa[acao] || 'neutral') + '">' + (rotulo[acao] || acao) + '</span>';
+  }
+
+  function renderPainel() {
+    const config = configAtual;
+    const resultado = resultadoAtual;
+    const historico = historicoAtual;
+
+    const badge = document.getElementById('badge-status');
+    badge.innerHTML = config.ativo
+      ? '<span class="dot"></span> Ativo — ' + (config.modoSimulacao ? 'simulação' : 'REAL')
+      : '<span class="dot alert"></span> Pausado';
+
+    const linhas = resultado?.linhas || [];
+    const canceladosUltimas24h = historico.filter((h) => {
+      const dt = new Date(h.dataHora).getTime();
+      return h.resultado === 'cancelado' && Date.now() - dt < 24 * 60 * 60 * 1000;
+    }).length;
+
+    let html = '';
+
+    // ===== KPIs =====
+    html += '<div class="kpi-grid rise">';
+    html += kpi('Pedidos em aberto (site)', resultado?.totalEmAberto ?? '—');
+    html += kpi('A cancelar', resultado?.totalCancelar ?? '—', resultado?.totalCancelar > 0 ? 'alert' : 'ok');
+    html += kpi('Aguardando prazo', resultado?.totalAguardar ?? '—');
+    html += kpi('Ignorados', resultado?.totalIgnorar ?? '—');
+    html += kpi('Cancelados (24h)', canceladosUltimas24h);
+    html += kpi('Unidades liberadas (última exec.)', resultado?.totalUnidadesLiberadas ?? '—');
+    html += '</div>';
+
+    if (resultado?.disjuntorAcionado) {
+      html += '<div class="info-banner rise" style="background:var(--alert-bg); border-color:rgba(220,38,38,0.3); color:var(--alert);">' +
+        '<strong>Disjuntor de segurança acionado</strong> na última execução — mais de ' + escapeHtml(config.limiteDisjuntor) +
+        ' pedido(s) seriam cancelados de uma vez. Nada foi cancelado automaticamente; revise a tabela abaixo antes de rodar manualmente.</div>';
+    }
+
+    // ===== Configuração =====
+    html += '<div class="section-header rise" style="margin-top:8px;"><div class="section-title">Configuração</div></div>';
+    html += '<div class="table-scroll" style="padding:20px 22px;">';
+    html += '  <div class="toggle-row">';
+    html += '    <button class="toggle-switch' + (config.ativo ? ' on' : '') + '" id="toggle-ativo" onclick="alternarAtivo()"></button>';
+    html += '    <div class="toggle-label">Cancelamento automático<span class="sub">' +
+      (config.ativo ? 'Ativo — roda a cada ~10 min' : 'Pausado — só roda manualmente pelos botões abaixo') + '</span></div>';
+    html += '  </div>';
+
+    html += '  <div class="toggle-row" style="margin-top:14px;">';
+    html += '    <button class="toggle-switch' + (!config.modoSimulacao ? ' on' : '') + '" id="toggle-modo" onclick="alternarModo()"></button>';
+    html += '    <div class="toggle-label">Modo real (cancela de verdade)<span class="sub">' +
+      (config.modoSimulacao ? 'Hoje em SIMULAÇÃO — nenhum pedido é cancelado de verdade no automático' : 'ATENÇÃO: automático cancela pedidos de verdade') + '</span></div>';
+    html += '  </div>';
+
+    html += '  <div class="config-grid">';
+    html += configField('prazo-pix', 'Prazo Pix (min)', config.prazoPixMin);
+    html += configField('prazo-cartao', 'Prazo cartão (min)', config.prazoCartaoMin);
+    html += configField('prazo-boleto', 'Prazo boleto (min)', config.prazoBoletoMin);
+    html += configField('janela-dias', 'Janela de busca (dias)', config.janelaBuscaDias);
+    html += configField('limite-disjuntor', 'Limite do disjuntor', config.limiteDisjuntor);
+    html += '  </div>';
+    html += '  <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">';
+    html += '    <button class="btn-export primary" onclick="salvarPrazos()">Salvar configuração</button>';
+    html += '    <button class="btn-export" onclick="rodarSimulacao()">Rodar agora (simulação)</button>';
+    html += '    <button class="btn-export" style="border-color:rgba(220,38,38,0.4); color:var(--alert);" onclick="abrirModalReal()">Rodar agora (real)</button>';
+    html += '  </div>';
+    html += '</div>';
+
+    // ===== Tabela última execução =====
+    html += '<div class="section-header rise" style="margin-top:24px;">';
+    html += '  <div class="section-title">Última execução' + (resultado ? ' <span class="count-chip">' + linhas.length + '</span>' : '') + '</div>';
+    html += '  <div class="filtro-row"><select id="filtro-acao" onchange="mudarFiltro(this.value)">' +
+      '<option value="todos">Todas as ações</option><option value="cancelar">Cancelar</option><option value="aguardar">Aguardar</option><option value="ignorar">Ignorar</option>' +
+      '</select></div>';
+    html += '</div>';
+
+    if (!resultado) {
+      html += '<div class="empty-state" style="color:var(--ink-faint);">Nenhuma execução registrada ainda — clique em "Rodar agora (simulação)" pra testar.</div>';
+    } else {
+      const linhasFiltradas = filtroAcao === 'todos' ? linhas : linhas.filter((l) => l.acao === filtroAcao);
+      if (linhasFiltradas.length === 0) {
+        html += '<div class="empty-state">Nenhum pedido nessa categoria</div>';
+      } else {
+        html += '<div class="table-scroll rise"><table><thead><tr>' +
+          '<th>Pedido</th><th>Nº loja</th><th>Criado em</th><th>Pagamento</th><th class="num">Valor</th><th>Ação</th><th>Motivo</th>' +
+          '</tr></thead><tbody>';
+        linhasFiltradas.forEach((l) => {
+          html += '<tr>' +
+            '<td class="sku">' + escapeHtml(l.numero) + '</td>' +
+            '<td>' + escapeHtml(l.numeroLoja) + '</td>' +
+            '<td>' + escapeHtml(l.data) + '</td>' +
+            '<td>' + escapeHtml(l.statusNuvemshop || '—') + (l.metodoPagamento ? ' (' + escapeHtml(l.metodoPagamento) + ')' : '') + '</td>' +
+            '<td class="num">' + formatarMoeda(l.total) + '</td>' +
+            '<td>' + statusBadgeAcao(l.acao) + '</td>' +
+            '<td class="produto" title="' + escapeHtml(l.motivo) + '">' + escapeHtml(l.motivo) + '</td>' +
+            '</tr>';
+        });
+        html += '</tbody></table></div>';
+      }
+    }
+
+    // ===== Histórico de cancelamentos =====
+    html += '<div class="section-header rise" style="margin-top:24px;">';
+    html += '  <div class="section-title">Histórico de cancelamentos <span class="count-chip">' + historico.length + '</span></div>';
+    html += '  <div class="filtro-row">' +
+      '<input type="text" id="busca-historico" placeholder="Buscar por pedido ou motivo…" oninput="mudarBusca(this.value)" value="' + escapeHtml(buscaHistorico) + '">' +
+      '<button class="btn-export" onclick="exportarHistoricoCSV()">Exportar CSV</button>' +
+      '</div>';
+    html += '</div>';
+
+    const termo = buscaHistorico.trim().toLowerCase();
+    const historicoFiltrado = !termo ? historico : historico.filter((h) =>
+      String(h.numero).includes(termo) || String(h.numeroLoja).includes(termo) || (h.motivo || '').toLowerCase().includes(termo)
+    );
+
+    if (historicoFiltrado.length === 0) {
+      html += '<div class="empty-state" style="color:var(--ink-faint);">Nenhum cancelamento registrado ainda</div>';
+    } else {
+      html += '<div class="table-scroll rise"><table><thead><tr>' +
+        '<th>Quando</th><th>Pedido</th><th>Nº loja</th><th>Motivo</th><th>Resultado</th><th></th>' +
+        '</tr></thead><tbody>';
+      historicoFiltrado.forEach((h) => {
+        const podeReverter = h.resultado === 'cancelado' && !h.acaoManual;
+        html += '<tr>' +
+          '<td>' + formatarData(h.dataHora) + '</td>' +
+          '<td class="sku">' + escapeHtml(h.numero) + '</td>' +
+          '<td>' + escapeHtml(h.numeroLoja) + '</td>' +
+          '<td class="produto" title="' + escapeHtml(h.motivo) + '">' + escapeHtml(h.motivo) + '</td>' +
+          '<td>' + (h.resultado === 'cancelado'
+            ? '<span class="status-badge ok">Cancelado</span>'
+            : '<span class="status-badge alert">Falha</span>' + (h.erro ? ' <span style="color:var(--ink-faint);font-size:11.5px;">' + escapeHtml(h.erro) + '</span>' : '')) +
+          (h.acaoManual ? '<br><span style="color:var(--ink-faint);font-size:11px;">' + escapeHtml(h.acaoManual) + '</span>' : '') +
+          '</td>' +
+          '<td>' + (podeReverter ? '<button class="btn-sm danger" onclick="reverterPedido(' + JSON.stringify(h.pedidoId) + ')">Reverter</button>' : '') + '</td>' +
+          '</tr>';
+      });
+      html += '</tbody></table></div>';
+    }
+
+    html += '<div class="updated-at rise" style="margin-top:16px;">Última verificação: ' + formatarData(resultado?.executadoEm) + '</div>';
+
+    document.getElementById('conteudo').innerHTML = html;
+  }
+
+  function kpi(label, valor, classe) {
+    return '<div class="kpi-card' + (classe ? ' ' + classe : '') + '"><div class="lbl">' + label + '</div><div class="val">' + valor + '</div></div>';
+  }
+
+  function configField(id, label, valor) {
+    return '<div class="config-field"><label>' + label + '</label><input type="number" id="' + id + '" value="' + escapeHtml(valor) + '"></div>';
+  }
+
+  function mudarFiltro(v) { filtroAcao = v; renderPainel(); }
+  function mudarBusca(v) { buscaHistorico = v; renderPainel(); }
+
+  function mostrarAviso(msg) {
+    const existente = document.querySelector('.aviso-flutuante');
+    if (existente) existente.remove();
+    const div = document.createElement('div');
+    div.className = 'aviso-flutuante';
+    div.textContent = msg;
+    document.body.appendChild(div);
+    setTimeout(() => div.remove(), 6000);
+  }
+
+  async function alternarAtivo() {
+    const novoAtivo = !configAtual.ativo;
+    try {
+      await dispararWorkflow({ acao: 'salvar_config', ativo: novoAtivo, modo_simulacao: configAtual.modoSimulacao });
+      configAtual.ativo = novoAtivo;
+      renderPainel();
+      mostrarAviso('Configuração enviada. Pode levar alguns segundos para valer no GitHub Actions.');
+    } catch (err) {
+      mostrarAviso('Erro ao salvar: ' + err.message);
+    }
+  }
+
+  async function alternarModo() {
+    const novoModoSimulacao = !configAtual.modoSimulacao;
+    try {
+      await dispararWorkflow({ acao: 'salvar_config', ativo: configAtual.ativo, modo_simulacao: novoModoSimulacao });
+      configAtual.modoSimulacao = novoModoSimulacao;
+      renderPainel();
+      mostrarAviso('Configuração enviada. Pode levar alguns segundos para valer no GitHub Actions.');
+    } catch (err) {
+      mostrarAviso('Erro ao salvar: ' + err.message);
+    }
+  }
+
+  async function salvarPrazos() {
+    const payload = {
+      acao: 'salvar_config',
+      ativo: configAtual.ativo,
+      modo_simulacao: configAtual.modoSimulacao,
+      prazo_pix_min: document.getElementById('prazo-pix').value,
+      prazo_cartao_min: document.getElementById('prazo-cartao').value,
+      prazo_boleto_min: document.getElementById('prazo-boleto').value,
+      janela_busca_dias: document.getElementById('janela-dias').value,
+      limite_disjuntor: document.getElementById('limite-disjuntor').value,
+    };
+    try {
+      await dispararWorkflow(payload);
+      mostrarAviso('Configuração enviada. Atualize a página em alguns segundos pra confirmar.');
+    } catch (err) {
+      mostrarAviso('Erro ao salvar: ' + err.message);
+    }
+  }
+
+  async function rodarSimulacao() {
+    try {
+      await dispararWorkflow({ acao: 'simular' });
+      mostrarAviso('Simulação disparada — atualize a página em ~1 minuto pra ver o resultado.');
+    } catch (err) {
+      mostrarAviso('Erro ao disparar: ' + err.message);
+    }
+  }
+
+  function abrirModalReal() {
+    const qtd = resultadoAtual?.totalCancelar ?? 0;
+    document.getElementById('modal-texto').textContent =
+      qtd > 0
+        ? `Baseado na última simulação/execução, ${qtd} pedido(s) seriam cancelados de verdade no Bling agora. Essa ação não pode ser desfeita automaticamente (mas dá pra reverter manualmente depois). Confirma?`
+        : 'Não há um resultado recente de simulação pra saber quantos pedidos seriam afetados. Mesmo assim, rodar agora em modo real vai cancelar quem se enquadrar nas regras. Confirma?';
+    document.getElementById('modal-confirmar').style.display = 'flex';
+  }
+
+  function fecharModal() {
+    document.getElementById('modal-confirmar').style.display = 'none';
+  }
+
+  async function confirmarRodarReal() {
+    fecharModal();
+    try {
+      await dispararWorkflow({ acao: 'rodar_real' });
+      mostrarAviso('Cancelamento real disparado — atualize a página em ~1 minuto pra ver o resultado.');
+    } catch (err) {
+      mostrarAviso('Erro ao disparar: ' + err.message);
+    }
+  }
+
+  async function reverterPedido(pedidoId) {
+    if (!confirm('Reverter o pedido ' + pedidoId + ' de volta pra "Em aberto" no Bling?')) return;
+    try {
+      await dispararWorkflow({ acao: 'reverter', pedido_id: pedidoId });
+      mostrarAviso('Reversão disparada — atualize a página em alguns segundos.');
+    } catch (err) {
+      mostrarAviso('Erro ao reverter: ' + err.message);
+    }
+  }
+
+  function exportarHistoricoCSV() {
+    if (historicoAtual.length === 0) return;
+    let csv = 'Quando;Pedido;NumeroLoja;Motivo;Resultado;Erro\n';
+    historicoAtual.forEach((h) => {
+      csv += [formatarData(h.dataHora), h.numero, h.numeroLoja, h.motivo, h.resultado, h.erro || ''].map((v) => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(';') + '\n';
+    });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'historico-cancelamentos.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  verificarAcesso(carregar);
+</script>
+</body>
+</html>

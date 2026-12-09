@@ -1,0 +1,85 @@
+name: Cancelamento de pedidos não pagos (Nuvemshop x Bling)
+
+on:
+  schedule:
+    - cron: '*/10 * * * *' # fallback - disparo real vem do botão do painel ou de workflow_dispatch manual
+  workflow_dispatch:
+    inputs:
+      acao:
+        description: 'auto (agendado) | simular | rodar_real | salvar_config | reverter'
+        required: false
+        default: 'auto'
+      ativo:
+        description: '(salvar_config) true/false'
+        required: false
+      modo_simulacao:
+        description: '(salvar_config) true/false'
+        required: false
+      prazo_pix_min:
+        description: '(salvar_config) minutos'
+        required: false
+      prazo_cartao_min:
+        description: '(salvar_config) minutos'
+        required: false
+      prazo_boleto_min:
+        description: '(salvar_config) minutos'
+        required: false
+      janela_busca_dias:
+        description: '(salvar_config) dias'
+        required: false
+      limite_disjuntor:
+        description: '(salvar_config) qtd máxima de cancelamentos por execução'
+        required: false
+      pedido_id:
+        description: '(reverter) ID do pedido de venda no Bling'
+        required: false
+
+permissions:
+  contents: write
+
+# Mesmo grupo de todo script que gira o BLING_REFRESH_TOKEN — garante que
+# essa execução nunca roda ao mesmo tempo que o verificador de estoque (ou
+# qualquer outro), e serve também como a trava contra execuções concorrentes.
+concurrency:
+  group: ml-bling-token
+  cancel-in-progress: false
+
+jobs:
+  cancelamento:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - run: npm install
+
+      - run: npm run cancelamento-pedidos
+        env:
+          ACAO: ${{ inputs.acao || 'auto' }}
+          ATIVO: ${{ inputs.ativo }}
+          MODO_SIMULACAO: ${{ inputs.modo_simulacao }}
+          PRAZO_PIX_MIN: ${{ inputs.prazo_pix_min }}
+          PRAZO_CARTAO_MIN: ${{ inputs.prazo_cartao_min }}
+          PRAZO_BOLETO_MIN: ${{ inputs.prazo_boleto_min }}
+          JANELA_BUSCA_DIAS: ${{ inputs.janela_busca_dias }}
+          LIMITE_DISJUNTOR: ${{ inputs.limite_disjuntor }}
+          PEDIDO_ID: ${{ inputs.pedido_id }}
+          BLING_CLIENT_ID: ${{ secrets.BLING_CLIENT_ID }}
+          BLING_CLIENT_SECRET: ${{ secrets.BLING_CLIENT_SECRET }}
+          BLING_REFRESH_TOKEN: ${{ secrets.BLING_REFRESH_TOKEN }}
+          NUVEMSHOP_ACCESS_TOKEN: ${{ secrets.NUVEMSHOP_ACCESS_TOKEN }}
+          NUVEMSHOP_STORE_ID: ${{ secrets.NUVEMSHOP_STORE_ID }}
+          CALLMEBOT_PHONE: ${{ secrets.CALLMEBOT_PHONE }}
+          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+          ZAPI_INSTANCE_URL: ${{ secrets.ZAPI_INSTANCE_URL }}
+          WHATSAPP_DESTINO: ${{ secrets.WHATSAPP_DESTINO }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          EMAIL_DESTINO: ${{ secrets.EMAIL_DESTINO }}
+          GH_PAT: ${{ secrets.GH_PAT }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
