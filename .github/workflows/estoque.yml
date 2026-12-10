@@ -2,7 +2,7 @@ name: Verificar estoque Bling x Mercado Livre
 
 on:
   schedule:
-    - cron: '*/5 * * * *' # fallback - disparo real vem de gatilho externo (cron-job.org) via workflow_dispatch
+    - cron: '*/5 * * * *' # fallback (GitHub não garante intervalo menor que 5min em schedule) - disparo real e mais rapido vem de gatilho externo (cron-job.org) via workflow_dispatch, ajustado la pra rodar com mais frequencia
   workflow_dispatch: {} # permite rodar manualmente pela aba Actions
 
 permissions:

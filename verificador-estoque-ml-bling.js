@@ -2,8 +2,8 @@
 //
 // Verifica divergência entre o estoque do Bling e o estoque publicado no
 // Mercado Livre, e (opcionalmente) avisa via WhatsApp (Z-API) quando encontrar
-// diferença. Roda via GitHub Actions (cron a cada 15 minutos) — veja
-// .github/workflows/verificar-estoque.yml.
+// diferença. Roda via GitHub Actions, disparado por um gatilho externo
+// (cron-job.org) a cada poucos minutos — veja .github/workflows/estoque.yml.
 //
 // IMPORTANTE: os nomes de campos do Bling (produto.codigo, saldoFisicoTotal)
 // e do ML (seller_custom_field) podem variar conforme sua configuração de
@@ -26,6 +26,12 @@ const HISTORICO_MAX = 300; // mantém só as correções mais recentes, pra não
 const ML_SELLER_ID = process.env.ML_SELLER_ID;
 
 const TOLERANCIA = 0; // diferença mínima pra considerar divergência (0 = qualquer diferença já dispara)
+
+// Margem de segurança só pro ML (Nuvemshop/Bagy não têm o mesmo risco de
+// corrida entre canais na mesma intensidade — ML é o canal de maior volume).
+const MARGEM_ESTOQUE_BAIXO = 2; // só segura margem quando o saldo do Bling tá nesse nível ou abaixo (e positivo)
+const MARGEM_UNIDADES = 1; // quantas unidades segura de "colchão" quando o produto tá quente
+const MARGEM_DIAS_PARADO = 3; // sem vender há esse tanto de dias, solta a margem inteira
 
 // ===== 4. ESTOQUE PUBLICADO NO ML =====
 // Retorna um mapa { sku: quantidade_disponivel }
@@ -106,8 +112,52 @@ async function getEstoqueML(accessToken) {
   return estoques;
 }
 
+// ===== 4b. MOVIMENTO (pra saber se um produto tá "quente" ou "parado") =====
+// Compara o saldo do Bling de agora contra o da execução anterior: mudou =
+// "mexeu" (vendeu ou repôs), agora de novo. Não mudou = mantém a data da
+// última vez que mudou. Isso alimenta a margem de segurança (calcularAlvoML
+// logo abaixo) — produto parado há muito tempo não precisa de colchão.
+function calcularMovimento(estoqueBling, estadoAnterior) {
+  const agora = new Date().toISOString();
+  const novoEstado = {};
+
+  for (const sku in estoqueBling) {
+    const saldoAtual = estoqueBling[sku].saldo;
+    const anterior = estadoAnterior[sku];
+    const mudou = !anterior || anterior.saldo !== saldoAtual;
+    novoEstado[sku] = {
+      saldo: saldoAtual,
+      ultimaMovimentacao: mudou ? agora : anterior.ultimaMovimentacao || agora,
+    };
+  }
+
+  return novoEstado;
+}
+
+// ===== 4c. MARGEM DE SEGURANÇA (só ML) =====
+// Quando o saldo do Bling pra um SKU está baixo (1 ou 2 unidades) e o
+// produto ainda está "quente" (vendeu recentemente), segura 1 unidade de
+// colchão no ML em vez de anunciar o saldo cheio — amortece a corrida entre
+// canais na brecha de até alguns minutos entre uma checagem e outra (o
+// Bling só sabe que vendeu em outro canal na próxima execução; se o ML
+// também vender nesse meio-tempo, dá furo). Produto "parado" (sem
+// vender/repor há MARGEM_DIAS_PARADO dias) não tem colchão: solta tudo, não
+// faz sentido perder venda de um item que não está disputado.
+function calcularAlvoML(sku, saldoBling, estadoMovimento) {
+  const base = Math.max(0, saldoBling);
+  if (base === 0 || base > MARGEM_ESTOQUE_BAIXO) return base;
+
+  const mov = estadoMovimento[sku];
+  const diasParado = mov?.ultimaMovimentacao
+    ? (Date.now() - new Date(mov.ultimaMovimentacao).getTime()) / 86400000
+    : 0;
+  if (diasParado >= MARGEM_DIAS_PARADO) return base;
+
+  return Math.max(0, base - MARGEM_UNIDADES);
+}
+
 // ===== 5. COMPARAÇÃO =====
-function compararEstoques(estoqueBling, estoqueML) {
+function compararEstoques(estoqueBling, estoqueML, estadoMovimento) {
   const divergencias = [];
   const semSkuNoBling = [];
 
@@ -120,25 +170,26 @@ function compararEstoques(estoqueBling, estoqueML) {
       continue;
     }
 
-    // Sinal importa: positivo = Bling tem mais que o ML (só perde exposição
-    // de venda); negativo = Bling tem menos que o ML publicado (risco real
-    // de vender sem estoque).
+    // Sinal importa: positivo = alvo (Bling, com margem já aplicada) tem
+    // mais que o ML (só perde exposição de venda); negativo = alvo tem
+    // menos que o ML publicado (risco real de vender sem estoque).
     //
-    // Usa o saldo do Bling já "zerado por baixo" (nunca abaixo de 0) pra
-    // calcular a diferença — é o mesmo valor que de fato vai pro ML quando
-    // corrige (corrigirEstoqueML usa Math.max(0, qtdBling)). Sem isso, um
-    // produto com saldo negativo no Bling (ex: -1, vendido sem ter de
+    // Usa o saldo do Bling já "zerado por baixo" (nunca abaixo de 0) e com a
+    // margem de segurança aplicada — é o mesmo valor que de fato vai pro ML
+    // quando corrige (corrigirEstoqueML usa d.qtdAlvoML). Sem o floor em 0,
+    // um produto com saldo negativo no Bling (ex: -1, vendido sem ter de
     // verdade num depósito) NUNCA bate com o ML já corrigido pra 0 (a
     // diferença continua -1 pra sempre) e o script fica "corrigindo" o
     // mesmo produto pra 0 a cada execução, pra sempre, sem necessidade.
-    const blingEfetivo = Math.max(0, bling.saldo);
-    const diferenca = blingEfetivo - ml.qtd;
+    const alvoML = calcularAlvoML(sku, bling.saldo, estadoMovimento);
+    const diferenca = alvoML - ml.qtd;
     if (Math.abs(diferenca) > TOLERANCIA) {
-      console.log(`Divergência SKU ${sku}: Bling=${bling.saldo} ML=${ml.qtd} (anúncios: ${ml.itens.map((it) => `${it.itemId}=${it.qtd}`).join(', ')})`);
+      console.log(`Divergência SKU ${sku}: Bling=${bling.saldo} alvo=${alvoML} ML=${ml.qtd} (anúncios: ${ml.itens.map((it) => `${it.itemId}=${it.qtd}`).join(', ')})`);
       divergencias.push({
         sku,
         nome: bling.nome || ml.nome,
         qtdBling: bling.saldo,
+        qtdAlvoML: alvoML,
         qtdML: ml.qtd,
         diferenca,
         itens: ml.itens, // uso interno (corrigirEstoqueML) — removido antes de salvar o JSON
@@ -162,7 +213,7 @@ async function corrigirEstoqueML(accessToken, divergencias) {
       try {
         await axios.put(
           `https://api.mercadolibre.com/items/${item.itemId}`,
-          { available_quantity: Math.max(0, d.qtdBling) },
+          { available_quantity: d.qtdAlvoML },
           { headers: { Authorization: `Bearer ${accessToken}` } }
         );
         resultadosPorItem.push({ itemId: item.itemId, ok: true });
@@ -182,7 +233,7 @@ async function corrigirEstoqueML(accessToken, divergencias) {
     const falhas = resultadosPorItem.filter((r) => !r.ok);
     d.corrigido = falhas.length === 0;
     d.corrigidoDetalhe = d.corrigido
-      ? `${resultadosPorItem.length} anúncio(s) atualizado(s) para ${Math.max(0, d.qtdBling)}`
+      ? `${resultadosPorItem.length} anúncio(s) atualizado(s) para ${d.qtdAlvoML}`
       : `Falha em ${falhas.length}/${resultadosPorItem.length} anúncio(s): ${falhas[0].erro}`;
 
     console.log(
@@ -268,7 +319,7 @@ async function registrarHistoricoCorrecoes(divergencias) {
     sku: d.sku,
     nome: d.nome,
     qtdAnteriorML: d.qtdML,
-    qtdNova: Math.max(0, d.qtdBling),
+    qtdNova: d.qtdAlvoML,
     dataHora: agora.toISOString(),
   }));
 
@@ -290,7 +341,13 @@ async function main() {
   const mlToken = await getMLAccessToken();
   const estoqueML = await getEstoqueML(mlToken);
 
-  const { divergencias, semSkuNoBling } = compararEstoques(estoqueBling, estoqueML);
+  // Estado de movimento (pra margem de segurança) — mesmo risco de giro de
+  // refresh_token não existe aqui, é só leitura/escrita no Supabase.
+  const estadoMovimentoAnterior = (await buscarDadosPublicados('ml-movimento-estoque.json')) || {};
+  const estadoMovimento = calcularMovimento(estoqueBling, estadoMovimentoAnterior);
+  await publicarDados('ml-movimento-estoque.json', estadoMovimento);
+
+  const { divergencias, semSkuNoBling } = compararEstoques(estoqueBling, estoqueML, estadoMovimento);
   const totalSkusML = Object.keys(estoqueML).length;
 
   console.log(`Verificação concluída: ${divergencias.length} divergências encontradas.`);
