@@ -97,7 +97,16 @@ function compararEstoques(estoqueBling, estoqueNuvemshop) {
     // Sinal importa: positivo = Bling tem mais que a Nuvemshop (só perde
     // exposição de venda); negativo = Bling tem menos que a Nuvemshop
     // publicada (risco real de vender sem estoque).
-    const diferenca = bling.saldo - nuvem.saldo;
+    //
+    // Usa o saldo do Bling já "zerado por baixo" (nunca abaixo de 0) pra
+    // calcular a diferença — é o mesmo valor que de fato vai pra Nuvemshop
+    // quando corrige (corrigirEstoqueNuvemshop usa Math.max(0, qtdBling)).
+    // Sem isso, um produto com saldo negativo no Bling (ex: -1, vendido sem
+    // ter de verdade num depósito) NUNCA bate com a Nuvemshop já corrigida
+    // pra 0 (diferença continua -1 pra sempre) e o script fica "corrigindo"
+    // o mesmo produto pra 0 a cada 5min, pra sempre, sem necessidade.
+    const blingEfetivo = Math.max(0, bling.saldo);
+    const diferenca = blingEfetivo - nuvem.saldo;
     if (diferenca !== 0) {
       divergencias.push({
         sku,

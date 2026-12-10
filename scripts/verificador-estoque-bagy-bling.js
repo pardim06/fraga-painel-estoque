@@ -84,7 +84,14 @@ function compararEstoques(estoqueBling, estoqueBagy) {
     // Sinal importa: positivo = Bling tem mais que a Bagy (só perde exposição
     // de venda); negativo = Bling tem menos que a Bagy publicada (risco real
     // de vender sem estoque).
-    const diferenca = bling.saldo - bagy.saldo;
+    //
+    // Usa o saldo do Bling já "zerado por baixo" (nunca abaixo de 0) pra
+    // calcular a diferença — mesmo valor que de fato vai pra Bagy quando
+    // corrige (corrigirEstoqueBagy usa Math.max(0, qtdBling)). Sem isso, um
+    // produto com saldo negativo no Bling nunca bate com a Bagy já corrigida
+    // pra 0 e o script fica "corrigindo" o mesmo produto pra 0 pra sempre.
+    const blingEfetivo = Math.max(0, bling.saldo);
+    const diferenca = blingEfetivo - bagy.saldo;
     if (diferenca !== 0) {
       divergencias.push({
         sku,

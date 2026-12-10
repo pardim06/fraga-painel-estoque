@@ -122,7 +122,16 @@ function compararEstoques(estoqueBling, estoqueML) {
     // Sinal importa: positivo = Bling tem mais que o ML (só perde exposição
     // de venda); negativo = Bling tem menos que o ML publicado (risco real
     // de vender sem estoque).
-    const diferenca = bling.saldo - ml.qtd;
+    //
+    // Usa o saldo do Bling já "zerado por baixo" (nunca abaixo de 0) pra
+    // calcular a diferença — é o mesmo valor que de fato vai pro ML quando
+    // corrige (corrigirEstoqueML usa Math.max(0, qtdBling)). Sem isso, um
+    // produto com saldo negativo no Bling (ex: -1, vendido sem ter de
+    // verdade num depósito) NUNCA bate com o ML já corrigido pra 0 (a
+    // diferença continua -1 pra sempre) e o script fica "corrigindo" o
+    // mesmo produto pra 0 a cada execução, pra sempre, sem necessidade.
+    const blingEfetivo = Math.max(0, bling.saldo);
+    const diferenca = blingEfetivo - ml.qtd;
     if (Math.abs(diferenca) > TOLERANCIA) {
       console.log(`Divergência SKU ${sku}: Bling=${bling.saldo} ML=${ml.qtd} (anúncios: ${ml.itens.map((it) => `${it.itemId}=${it.qtd}`).join(', ')})`);
       divergencias.push({
