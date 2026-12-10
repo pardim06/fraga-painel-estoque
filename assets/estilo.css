@@ -685,6 +685,38 @@ td.num { color: var(--ink-dim); }
 .status-badge.warn { background: var(--warn-bg); color: var(--warn); }
 .status-badge.neutral { background: var(--bg-raised); color: var(--ink-faint); font-weight: 500; }
 
+/* ===== cards de conteúdo (páginas explicativas, tipo "como funciona") ===== */
+.info-grupo { margin-top: 28px; }
+.info-grupo:first-child { margin-top: 0; }
+.info-grupo-titulo {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+  margin-bottom: 12px;
+}
+.info-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.info-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: var(--shadow-xs);
+}
+.info-card h3 {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.info-card p { font-size: 13.5px; line-height: 1.55; color: var(--ink-dim); margin: 0 0 8px; }
+.info-card p:last-child { margin-bottom: 0; }
+.info-card .cadencia { font-size: 12.5px; color: var(--ink-faint); }
+
 /* ===== aviso informativo ===== */
 .info-banner {
   padding: 14px 18px;

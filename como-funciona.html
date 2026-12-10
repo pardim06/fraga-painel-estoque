@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Como Funciona · Fraga Bike Shop</title>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="stylesheet" href="assets/estilo.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/supabase-auth.js"></script>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a href="index.html" class="sidebar-logo">
+      <img src="assets/logo-fraga.png" alt="Fraga Bike Shop">
+      <div>
+        <div class="name">Fraga Bike Shop</div>
+        <div class="tag">Sistema Interno</div>
+      </div>
+    </a>
+
+    <div class="sidebar-label">Módulos</div>
+    <nav class="sidebar-nav">
+      <a href="index.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M3 9.5L10 3l7 6.5M5 8.2V17h4v-5h2v5h4V8.2" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+        Início
+      </a>
+      <a href="dashboard.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><rect x="2" y="10" width="4" height="8" rx="1" stroke="currentColor" stroke-width="1.6"/><rect x="8" y="5" width="4" height="13" rx="1" stroke="currentColor" stroke-width="1.6"/><rect x="14" y="2" width="4" height="16" rx="1" stroke="currentColor" stroke-width="1.6"/></svg>
+        Dashboard
+      </a>
+      <a href="painel-comercial.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M3 16.5h14M5 16.5V10m4.5 6.5V6.5m4.5 10V4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Painel Comercial
+      </a>
+      <a href="painel-estoque.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M5.5 7h9l1 10.5a1 1 0 01-1 1.1H5.5a1 1 0 01-1-1.1L5.5 7z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 7V5.5a2.5 2.5 0 015 0V7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        Estoque Mercado Livre
+      </a>
+      <a href="painel-nuvemshop.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M3 6l7-3.5L17 6v8l-7 3.5L3 14V6z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M3 6l7 3.5L17 6M10 9.5V17.5" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        Estoque Nuvemshop
+      </a>
+      <a href="painel-shopee.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M5 8h10l.8 8.5a1.3 1.3 0 01-1.3 1.5H5.5a1.3 1.3 0 01-1.3-1.5L5 8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 8a3 3 0 016 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M8 12.2c.5.6 1.1.9 2 .9s1.5-.3 2-.9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Estoque Shopee
+      </a>
+      <a href="painel-cancelamento.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><path d="M7.3 7.3l5.4 5.4M12.7 7.3l-5.4 5.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        Cancelamento de Pedidos
+      </a>
+      <a href="painel-furos.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 3.5l7.5 13h-15L10 3.5z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8.5v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="15" r="0.9" fill="currentColor"/></svg>
+        Furos de Estoque
+      </a>
+      <a href="perguntas-ml.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M3 4h14v9H8l-3.5 3V13H3V4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 8h6M7 10.5h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        Perguntas ML
+      </a>
+      <a href="lista-compras.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M5 3h10v14l-5-2.5L5 17V3z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 7h5M7.5 10h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        Lista de Compras
+      </a>
+      <a href="reputacao-ml.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 2l1.9 4.6 5 .4-3.8 3.3 1.2 4.9L10 12.7l-4.3 2.5 1.2-4.9L3.1 7l5-.4L10 2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        Reputação ML
+      </a>
+      <a href="saude-anuncios.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 17.5s-6.5-3.9-6.5-8.9A3.6 3.6 0 0110 6.1a3.6 3.6 0 016.5 2.5c0 5-6.5 8.9-6.5 8.9z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        Saúde dos Anúncios
+      </a>
+      <a href="medidas.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 2.5l6 2.2v4.8c0 4.3-2.6 7.6-6 8.5-3.4-.9-6-4.2-6-8.5V4.7l6-2.2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.3 10l2 2 3.4-3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Medidas
+      </a>
+      <a href="buybox.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="3.6" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="0.9" fill="currentColor"/></svg>
+        Buy Box
+      </a>
+      <a href="assistente-ia.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M3 4h14v9H8l-3.5 3V13H3V4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 8.2l1.2 1.2 3-3.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Assistente IA
+      </a>
+      <a href="como-funciona.html" class="active">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><path d="M10 9v4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="6.6" r="0.95" fill="currentColor"/></svg>
+        Como Funciona
+      </a>
+    </nav>
+
+    <div class="sidebar-foot">Painel interno<br>Fraga Bike Shop</div>
+  </aside>
+
+  <main class="content">
+    <div class="page-head rise">
+      <div>
+        <h1>Como Funciona</h1>
+        <div class="subtitle">Fraga Bike Shop · O que cada parte do sistema faz, o que ela evita e com que frequência roda</div>
+      </div>
+    </div>
+
+    <div class="info-grupo rise" style="animation-delay:.04s">
+      <div class="info-grupo-titulo">Estoque e vendas</div>
+      <div class="info-cards">
+        <div class="info-card">
+          <h3>Estoque Mercado Livre <span class="status-badge ok">Automático</span></h3>
+          <p>Compara o saldo real no Bling com o que está anunciado no Mercado Livre. Se o Bling tiver menos, reduz o anúncio na hora — evita vender um produto que você não tem de verdade.</p>
+          <p class="cadencia">Roda a cada poucos minutos.</p>
+        </div>
+        <div class="info-card">
+          <h3>Margem de segurança no ML <span class="status-badge ok">Automático</span></h3>
+          <p>Quando um produto está com pouco estoque (1 ou 2 unidades) e vende rápido, o sistema anuncia 1 unidade a menos de propósito — uma "almofada" pra absorver uma venda simultânea em outro canal antes da próxima checagem. Se o produto ficar 3 dias sem vender, solta a almofada e volta a anunciar o saldo cheio.</p>
+          <p class="cadencia">Faz parte do verificador do Mercado Livre, mesma cadência.</p>
+        </div>
+        <div class="info-card">
+          <h3>Estoque Nuvemshop <span class="status-badge ok">Automático</span></h3>
+          <p>A mesma proteção do Mercado Livre, aplicada ao site (Nuvemshop): nunca deixa a loja anunciar mais do que o Bling realmente tem.</p>
+          <p class="cadencia">Roda junto com o verificador do Mercado Livre.</p>
+        </div>
+        <div class="info-card">
+          <h3>Furos de Estoque <span class="status-badge warn">Alerta, não corrige</span></h3>
+          <p>Observa o saldo do Bling e avisa (WhatsApp/e-mail) quando um produto fica negativo pela primeira vez — ou seja, já vendeu mais do que tinha de verdade. Não mexe em nada sozinho: é um aviso pra você conferir o estoque físico e ajustar direto no Bling. Só avisa uma vez por produto, não fica repetindo.</p>
+          <p class="cadencia">Roda junto com o verificador de estoque.</p>
+        </div>
+        <div class="info-card">
+          <h3>Lista de Compras <span class="status-badge ok">Automático</span></h3>
+          <p>Sugere o que comprar de reposição, separando os produtos por importância (curva ABC) e velocidade de venda, pra priorizar o que realmente vai faltar primeiro.</p>
+          <p class="cadencia">Roda 1x por dia, antes do horário comercial.</p>
+        </div>
+        <div class="info-card">
+          <h3>Cancelamento de Pedidos <span class="status-badge ok">Ativo (modo real)</span></h3>
+          <p>Cancela no Bling os pedidos do site que ficam "Em aberto" (ainda não pagos) depois de um tempo, usando a Nuvemshop como fonte de verdade sobre o pagamento. Cancelar libera a reserva de estoque desses pedidos, que senão ficaria presa indefinidamente.</p>
+          <p class="cadencia">Roda a cada poucos minutos.</p>
+        </div>
+        <div class="info-card">
+          <h3>Vigia do Sistema <span class="status-badge ok">Automático</span></h3>
+          <p>Confere se os outros módulos estão mesmo atualizando os dados na frequência esperada. Se algum parar de funcionar sem avisar (token vencido, API fora do ar), esse aqui percebe antes que o painel passe a mostrar informação velha sem ninguém notar.</p>
+          <p class="cadencia">Roda junto com o verificador de perguntas.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-grupo rise" style="animation-delay:.07s">
+      <div class="info-grupo-titulo">Atendimento e reputação (Mercado Livre)</div>
+      <div class="info-cards">
+        <div class="info-card">
+          <h3>Perguntas ML <span class="status-badge ok">Automático</span></h3>
+          <p>Busca perguntas novas nos anúncios e usa IA pra sugerir uma resposta. Fora do horário comercial, publica a resposta sozinho. Em horário comercial, manda o rascunho pra você aprovar, mas publica sozinho mesmo assim depois de 20 minutos sem resposta, pra não deixar pergunta no vácuo.</p>
+          <p class="cadencia">Roda com bastante frequência — prazo de resposta é medido em minutos.</p>
+        </div>
+        <div class="info-card">
+          <h3>Reputação ML <span class="status-badge ok">Automático</span></h3>
+          <p>Mostra seu nível e status de power seller, e detalha pedido por pedido o que está compondo as taxas de cancelamento e reclamação — e quando cada ocorrência sai da janela de 60 dias, pra você saber se a taxa cai sozinha com o tempo.</p>
+          <p class="cadencia">Roda junto com o verificador de perguntas.</p>
+        </div>
+        <div class="info-card">
+          <h3>Saúde dos Anúncios <span class="status-badge ok">Automático</span></h3>
+          <p>Aponta quais anúncios estão perdendo (ou em risco de perder) exposição no Mercado Livre por causa de reclamação ou cancelamento recente, além de oportunidades de melhorar a ficha do anúncio (fotos, dados técnicos).</p>
+          <p class="cadencia">Roda 1x por dia.</p>
+        </div>
+        <div class="info-card">
+          <h3>Medidas <span class="status-badge ok">Automático</span></h3>
+          <p>Confere se as medidas de envio cadastradas (tamanho, peso) batem com o produto real. Medida errada faz o Mercado Livre calcular frete errado — ou você paga a diferença, ou passa má impressão pro comprador.</p>
+          <p class="cadencia">Roda 1x por dia.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-grupo rise" style="animation-delay:.1s">
+      <div class="info-grupo-titulo">Comercial e concorrência</div>
+      <div class="info-cards">
+        <div class="info-card">
+          <h3>Painel Comercial <span class="status-badge ok">Automático</span></h3>
+          <p>Consolida faturamento e pedidos confirmados de Mercado Livre, Nuvemshop e Shopee num só lugar — só conta venda de verdade (paga/confirmada), nunca pedido ainda em aberto.</p>
+          <p class="cadencia">Atualiza junto com o verificador de estoque.</p>
+        </div>
+        <div class="info-card">
+          <h3>Produtos do Mês <span class="status-badge ok">Automático</span></h3>
+          <p>Ranking dos produtos mais vendidos no mês, somando os mesmos três canais.</p>
+          <p class="cadencia">Roda 1x por dia.</p>
+        </div>
+        <div class="info-card">
+          <h3>Buy Box <span class="status-badge ok">Automático</span></h3>
+          <p>Mostra se você está ganhando a "vitrine" dos seus anúncios de catálogo no Mercado Livre, e o preço de quem está ganhando quando não é você. Desde dez/2026 o ML bloqueou o acesso ao nome de quem ganha — só o preço fica disponível.</p>
+          <p class="cadencia">Roda 1x por dia.</p>
+        </div>
+        <div class="info-card">
+          <h3>Custo da Última Nota Fiscal <span class="status-badge neutral">Proposta, não aplica sozinho</span></h3>
+          <p>Sugere atualizar o custo de um produto no Bling com base no valor da última compra de fornecedor. Só mostra a proposta — aplicar de verdade é uma decisão manual, de propósito: custo errado em massa é caro demais pra arriscar sem revisão.</p>
+          <p class="cadencia">Só roda quando acionado manualmente.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-grupo rise" style="animation-delay:.13s">
+      <div class="info-grupo-titulo">Assistente</div>
+      <div class="info-cards">
+        <div class="info-card">
+          <h3>Assistente IA</h3>
+          <p>Um chat dentro do próprio painel pra perguntar sobre estoque, vendas, reputação e outros dados do sistema e já receber a resposta, sem precisar abrir cada painel separado.</p>
+        </div>
+      </div>
+    </div>
+
+    <footer>Painel interno · esta página é só uma referência explicativa, não mostra dados ao vivo — pra isso, veja o painel específico de cada módulo.</footer>
+  </main>
+</div>
+
+<script>
+  verificarAcesso();
+</script>
+</body>
+</html>
