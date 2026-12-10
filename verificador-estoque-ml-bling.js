@@ -135,7 +135,7 @@ function calcularMovimento(estoqueBling, estadoAnterior) {
 }
 
 // ===== 4c. MARGEM DE SEGURANÇA (só ML) =====
-// Quando o saldo do Bling pra um SKU está baixo (1 ou 2 unidades) e o
+// Quando o saldo do Bling pra um SKU está em 2 (nunca em 1 — ver abaixo) e o
 // produto ainda está "quente" (vendeu recentemente), segura 1 unidade de
 // colchão no ML em vez de anunciar o saldo cheio — amortece a corrida entre
 // canais na brecha de até alguns minutos entre uma checagem e outra (o
@@ -143,9 +143,14 @@ function calcularMovimento(estoqueBling, estadoAnterior) {
 // também vender nesse meio-tempo, dá furo). Produto "parado" (sem
 // vender/repor há MARGEM_DIAS_PARADO dias) não tem colchão: solta tudo, não
 // faz sentido perder venda de um item que não está disputado.
+//
+// BUG CORRIGIDO (produção, 2026-12-10): a margem também entrava com saldo=1,
+// o que zerava o anúncio inteiro (segurar 1 de 1 = anunciar 0) — pra um item
+// de unidade única isso não é "colchão de segurança", é tirar o produto de
+// venda. Com saldo=1 a margem NUNCA entra: anuncia o 1 que existe.
 function calcularAlvoML(sku, saldoBling, estadoMovimento) {
   const base = Math.max(0, saldoBling);
-  if (base === 0 || base > MARGEM_ESTOQUE_BAIXO) return base;
+  if (base <= 1 || base > MARGEM_ESTOQUE_BAIXO) return base;
 
   const mov = estadoMovimento[sku];
   const diasParado = mov?.ultimaMovimentacao
@@ -201,12 +206,16 @@ function compararEstoques(estoqueBling, estoqueML, estadoMovimento) {
 }
 
 // ===== 5b. CORREÇÃO AUTOMÁTICA NO ML =====
-// Só corrige o sentido de risco (Bling < ML): atualiza o(s) anúncio(s) do ML
-// pra baterem com o saldo real do Bling, que é a fonte da verdade. Bling > ML
-// não é mexido automaticamente — só sobra estoque não anunciado, sem risco.
+// Corrige nos dois sentidos pra bater com o alvo calculado (qtdAlvoML), que
+// já é sempre seguro (nunca passa do saldo real do Bling — ver
+// calcularAlvoML). Precisa corrigir pra CIMA também por causa da margem de
+// segurança: quando ela é liberada (produto parou de vender, ou saldo subiu
+// de 1 pra 2+), o anúncio no ML tem que voltar a mostrar a quantidade certa
+// sozinho — sem isso, um produto que foi reduzido pela margem ficaria preso
+// embaixo do que podia vender pra sempre, mesmo depois de corrigido o alvo.
 async function corrigirEstoqueML(accessToken, divergencias) {
   for (const d of divergencias) {
-    if (d.diferenca >= 0) continue; // só corrige quando Bling < ML
+    if (d.diferenca === 0) continue; // já bate com o alvo, nada a fazer
 
     const resultadosPorItem = [];
     for (const item of d.itens) {
