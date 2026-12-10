@@ -22,9 +22,9 @@
   .line-chart-wrap { width: 100%; overflow-x: auto; position: relative; }
   .line-chart-wrap svg { width: 100%; aspect-ratio: 760 / 220; min-width: 480px; display: block; touch-action: none; }
   .line-chart-wrap .linha-area { fill: url(#gradFaturamento); }
-  .line-chart-wrap .linha-trace { fill: none; stroke: var(--ok); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .line-chart-wrap .linha-trace { fill: none; stroke: var(--ok); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(52,211,153,0.45)); }
   .line-chart-wrap .linha-ponto { fill: var(--ok); }
-  .line-chart-wrap .linha-ponto-hover { fill: var(--ok); stroke: var(--bg-panel); stroke-width: 2; transition: opacity .1s; }
+  .line-chart-wrap .linha-ponto-hover { fill: var(--ok); stroke: var(--bg-panel); stroke-width: 2; transition: opacity .1s; filter: drop-shadow(0 0 5px rgba(52,211,153,0.6)); }
   .line-chart-wrap .linha-rotulo { font-size: 10.5px; fill: var(--ink-faint); }
   .line-chart-wrap .linha-eixo-y { font-size: 10px; fill: var(--ink-faint); }
   .line-chart-wrap .linha-valor-final { font-size: 11px; font-weight: 700; fill: var(--ink-dim); }
@@ -183,7 +183,7 @@
 
   // Ordem fixa (nunca cíclica) — validada p/ não ficar parecida mesmo
   // com daltonismo. Canal a mais que isso cai no cinza neutro.
-  const CORES_CANAL = ['#047857', '#257de0', '#c2410c'];
+  const CORES_CANAL = ['#10b981', '#0ea5e9', '#ea580c'];
   const COR_CANAL_EXTRA = 'var(--ink-faint)';
   function corDoCanal(i) { return CORES_CANAL[i] || COR_CANAL_EXTRA; }
 

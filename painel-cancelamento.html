@@ -8,8 +8,11 @@
 <link rel="stylesheet" href="assets/estilo.css">
 <style>
   .aviso-flutuante {
+    /* usa --sidebar-bg (sempre escuro, independente do tema do conteúdo) em
+       vez de --ink: --ink virou claro no tema escuro, e um toast com fundo
+       quase branco e texto branco ficaria invisível. */
     position: fixed; bottom: 20px; right: 20px; z-index: 90;
-    background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 10px;
+    background: var(--sidebar-bg); color: #fff; padding: 12px 18px; border-radius: 10px;
     font-size: 13px; box-shadow: var(--shadow-md); max-width: 320px;
   }
   .filtro-row { display: flex; align-items: center; gap: 8px; }

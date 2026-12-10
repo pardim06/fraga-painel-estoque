@@ -1,37 +1,54 @@
 /* assets/estilo.css — identidade visual compartilhada entre os módulos
    (index, painel-estoque, perguntas-ml, dashboard) do sistema interno
-   Fraga Bike Shop. Menu lateral escuro + conteúdo claro. */
+   Fraga Bike Shop. Tema escuro em todo o sistema (menu lateral + conteúdo),
+   com laranja e verde da marca como acento — inspirado num visual tipo
+   "central de comando", mas mantendo contraste de texto validado (WCAG AA,
+   >=4.5:1) em cada combinação de cor usada pra texto. */
 
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 :root {
-  /* conteúdo: claro, com laranja da marca Fraga Bike Shop */
-  --bg: #f4f5f8;
-  --bg-panel: #ffffff;
-  --bg-raised: #f0f1f5;
-  --ink: #161a22;
-  --ink-dim: #5b6472;
-  --ink-faint: #8b93a1;
-  --line: #e5e7ec;
-  --line-strong: #d5d9e0;
+  /* conteúdo: escuro, com laranja/verde da marca Fraga Bike Shop */
+  --bg: #0d1117;
+  --bg-panel: #171e2e;
+  --bg-raised: #1d2538;
+  --ink: #e8ecf5;
+  --ink-dim: #9aa5b8;
+  --ink-faint: #7e88a3;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
 
-  --blue: #c2410c;
-  --blue-vivid: #ea580c;
-  --blue-dark: #9a3412;
-  --blue-bg: rgba(194, 65, 12, 0.09);
-  --warn: #b45309;
-  --warn-bg: rgba(180, 83, 9, 0.1);
-  --ok: #047857;
-  --ok-bg: rgba(4, 120, 87, 0.09);
-  --alert: #dc2626;
-  --alert-bg: rgba(220, 38, 38, 0.09);
+  --blue: #fb923c;
+  --blue-vivid: #fdba74;
+  --blue-dark: #c2410c;
+  --blue-bg: rgba(251, 146, 60, 0.14);
+  --warn: #fbbf24;
+  --warn-bg: rgba(251, 191, 36, 0.14);
+  --ok: #34d399;
+  --ok-bg: rgba(52, 211, 153, 0.14);
+  --alert: #f87171;
+  --alert-bg: rgba(248, 113, 113, 0.14);
 
-  /* sombras em camadas (ambiente + contato) — mais suaves e profundas que
-     uma sombra única, é o que dá o "flutuando" sutil de painel premium */
-  --shadow-xs: 0 1px 2px rgba(16,24,40,0.05);
-  --shadow-sm: 0 1px 3px rgba(16,24,40,0.05), 0 1px 2px rgba(16,24,40,0.04);
-  --shadow-md: 0 6px 20px rgba(16,24,40,0.06), 0 2px 6px rgba(16,24,40,0.04);
-  --shadow-lg: 0 16px 40px rgba(16,24,40,0.10), 0 4px 10px rgba(16,24,40,0.05);
+  /* --blue/--blue-vivid foram escolhidos pra LER BEM COMO TEXTO/ÍCONE sobre
+     --bg-panel (contraste >=4.5:1 testado) — por isso são claros demais pra
+     servir de FUNDO sólido atrás de texto branco (ex: botão, bolha de chat).
+     Pra fundo com texto branco em cima, use --blue-dark ou --hero-grad-orange
+     (ambos testados como fundo, não só como texto). */
+  --hero-grad-green: #065f46;
+  --hero-grad-orange: #7c2d12;
+
+  /* brilho sutil tipo "neon" — só pra acentos pequenos (ícone, ponto de
+     destaque, item ativo do menu), nunca atrás de texto corrido */
+  --glow-ok: 0 0 14px rgba(52, 211, 153, 0.35);
+  --glow-blue: 0 0 14px rgba(251, 146, 60, 0.35);
+  --glow-alert: 0 0 14px rgba(248, 113, 113, 0.35);
+
+  /* sombras em camadas — em fundo escuro o "flutuando" vem mais de preto
+     mais forte por baixo do que de blur suave (sombra clara não aparece) */
+  --shadow-xs: 0 1px 2px rgba(0,0,0,0.3);
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.35), 0 1px 2px rgba(0,0,0,0.3);
+  --shadow-md: 0 6px 20px rgba(0,0,0,0.45), 0 2px 6px rgba(0,0,0,0.3);
+  --shadow-lg: 0 16px 40px rgba(0,0,0,0.55), 0 4px 10px rgba(0,0,0,0.35);
   --ease: cubic-bezier(.16,1,.3,1);
 
   /* menu lateral: sempre escuro, independente do tema do conteúdo */
@@ -241,7 +258,7 @@ html:not(.autenticado) .app-shell { display: none; }
   padding: 10px 12px;
   border-radius: 8px;
   border: none;
-  background: var(--blue-vivid);
+  background: var(--blue-dark);
   color: #fff;
   font-weight: 600;
   font-size: 13.5px;
@@ -330,7 +347,7 @@ html:not(.autenticado) .app-shell { display: none; }
   border-left-color: var(--blue-vivid);
   color: #fff;
   font-weight: 600;
-  box-shadow: inset 0 0 0 1px rgba(234,88,12,0.12);
+  box-shadow: inset 0 0 0 1px rgba(234,88,12,0.12), 0 0 10px rgba(234,88,12,0.18);
 }
 .sidebar-nav a.active svg { opacity: 1; }
 
@@ -349,9 +366,12 @@ html:not(.autenticado) .app-shell { display: none; }
 }
 
 /* ===== cabeçalho de página (dentro do conteúdo) ===== */
-/* banner com gradiente da marca (verde → laranja escuro) — testado pra
-   manter texto branco legível (WCAG AA, >=4.5:1) em qualquer ponto do
-   degradê, inclusive no meio onde as duas cores se misturam */
+/* banner com gradiente da marca (verde escuro → laranja escuro) — usa
+   --hero-grad-green/--hero-grad-orange (não --ok/--blue-dark direto: esses
+   dois ficaram mais claros/vivos no tema escuro pra servir de texto/ícone,
+   e um gradiente com eles por trás de texto branco falhava contraste no
+   meio do degradê). Retestado em 5 pontos do gradiente (0/25/50/75/100%)
+   com os valores atuais: pior caso 7.68:1, todos acima do WCAG AA (4.5:1). */
 .page-head {
   display: flex;
   align-items: center;
@@ -363,7 +383,7 @@ html:not(.autenticado) .app-shell { display: none; }
   overflow: hidden;
   padding: 28px 34px;
   border-radius: 20px;
-  background: linear-gradient(135deg, var(--ok) 0%, var(--blue-dark) 100%);
+  background: linear-gradient(135deg, var(--hero-grad-green) 0%, var(--hero-grad-orange) 100%);
   box-shadow: var(--shadow-lg);
 }
 .page-head::before {
@@ -546,8 +566,8 @@ h1 {
   background: var(--bg-raised); color: var(--ink-dim);
   margin-bottom: 12px;
 }
-.kpi-card.ok .icon-wrap { background: var(--ok-bg); color: var(--ok); }
-.kpi-card.alert .icon-wrap { background: var(--alert-bg); color: var(--alert); }
+.kpi-card.ok .icon-wrap { background: var(--ok-bg); color: var(--ok); box-shadow: var(--glow-ok); }
+.kpi-card.alert .icon-wrap { background: var(--alert-bg); color: var(--alert); box-shadow: var(--glow-alert); }
 .kpi-card .lbl {
   font-size: 12px;
   color: var(--ink-dim);
@@ -611,12 +631,15 @@ h1 {
 }
 .btn-export:hover { background: var(--bg-raised); border-color: var(--line-strong); transform: translateY(-1px); }
 .btn-export.primary {
-  background: linear-gradient(135deg, var(--blue-vivid), var(--blue-dark));
+  /* --blue-vivid é claro demais pra fundo com texto branco no tema escuro
+     (ver nota no :root) — usa --blue-dark -> --hero-grad-orange, testado
+     como fundo (pior ponto do degradê 5.18:1, acima do WCAG AA). */
+  background: linear-gradient(135deg, var(--blue-dark), var(--hero-grad-orange));
   border-color: transparent;
   color: #fff;
-  box-shadow: 0 4px 14px rgba(194, 65, 12, 0.22);
+  box-shadow: 0 4px 14px rgba(194, 65, 12, 0.35);
 }
-.btn-export.primary:hover { opacity: 0.94; transform: translateY(-1px); box-shadow: 0 6px 18px rgba(194, 65, 12, 0.28); }
+.btn-export.primary:hover { opacity: 0.94; transform: translateY(-1px); box-shadow: 0 6px 18px rgba(194, 65, 12, 0.42); }
 
 /* ===== tabela ===== */
 .table-scroll {

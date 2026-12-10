@@ -208,8 +208,30 @@
     const ICONE_CORRIGIDO = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 10.2l2.3 2.3 4.2-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     const ICONE_FALHA = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><path d="M7.3 7.3l5.4 5.4M12.7 7.3l-5.4 5.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
 
+    // Anel de progresso (SVG) pro KPI "SKUs em dia" — é uma fração de um
+    // total, visualiza melhor como anel do que como ícone + número solto.
+    function anelProgresso(valor, total, emDia) {
+      const tamanho = 72, stroke = 7;
+      const r = (tamanho - stroke) / 2;
+      const c = 2 * Math.PI * r;
+      const fracao = total > 0 ? Math.min(1, valor / total) : 0;
+      const offset = c * (1 - fracao);
+      const cor = emDia ? '#34d399' : '#fb923c';
+      return '<div style="position:relative; width:' + tamanho + 'px; height:' + tamanho + 'px; flex-shrink:0;">' +
+        '<svg width="' + tamanho + '" height="' + tamanho + '" viewBox="0 0 ' + tamanho + ' ' + tamanho + '" style="transform:rotate(-90deg);">' +
+        '<circle cx="' + (tamanho / 2) + '" cy="' + (tamanho / 2) + '" r="' + r + '" fill="none" stroke="var(--line-strong)" stroke-width="' + stroke + '"/>' +
+        '<circle cx="' + (tamanho / 2) + '" cy="' + (tamanho / 2) + '" r="' + r + '" fill="none" stroke="' + cor + '" stroke-width="' + stroke + '" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + offset.toFixed(1) + '" style="transition: stroke-dashoffset 1s var(--ease); filter: drop-shadow(0 0 4px ' + cor + '80);"/>' +
+        '</svg>' +
+        '<div style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;">' +
+        '<div style="font-size:15px; font-weight:800; color:var(--ink); line-height:1;">' + valor + '</div>' +
+        '<div style="font-size:9.5px; color:var(--ink-faint); margin-top:1px;">/ ' + total + '</div>' +
+        '</div></div>';
+    }
+
     html += '<div class="kpi-grid rise">';
-    html += '  <div class="kpi-card' + (ok === total && total > 0 ? ' ok' : '') + '"><div class="icon-wrap">' + ICONE_ESTOQUE_OK + '</div><div class="lbl">SKUs em dia</div><div class="val">' + ok + ' <span style="font-size:14px; color:var(--ink-faint); font-weight:500;">/ ' + total + '</span></div></div>';
+    html += '  <div class="kpi-card' + (ok === total && total > 0 ? ' ok' : '') + '" style="display:flex; align-items:center; gap:16px;">' +
+      anelProgresso(ok, total, ok === total && total > 0) +
+      '<div class="lbl">SKUs em dia</div></div>';
     html += '  <div class="kpi-card' + (totalDivergentes > 0 ? ' alert' : ' ok') + '"><div class="icon-wrap">' + ICONE_DIVERGENCIA + '</div><div class="lbl">Divergências</div><div class="val">' + (totalDivergentes ?? 0) + '</div></div>';
     html += '  <div class="kpi-card ok"><div class="icon-wrap">' + ICONE_CORRIGIDO + '</div><div class="lbl">Corrigido automaticamente</div><div class="val">' + corrigidos + '</div></div>';
     html += '  <div class="kpi-card' + (falhas > 0 ? ' alert' : '') + '"><div class="icon-wrap">' + ICONE_FALHA + '</div><div class="lbl">Falha, precisa atenção</div><div class="val">' + falhas + '</div></div>';
