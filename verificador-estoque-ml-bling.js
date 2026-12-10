@@ -17,6 +17,7 @@ const { aguardar } = require('./lib/bling-http');
 const { getEstoqueBling } = require('./lib/bling-estoque');
 const { enviarNotificacao } = require('./lib/notificar');
 const { rodarVerificacaoNuvemshop } = require('./scripts/verificador-estoque-nuvemshop-bling');
+const { rodarVigiaFuro } = require('./scripts/vigia-furo-estoque');
 const { publicarDados, buscarDadosPublicados, incrementarHistoricoMensal } = require('./lib/supabase-publicar');
 const { publicarFaturamentoLive } = require('./lib/faturamento-live');
 
@@ -319,6 +320,15 @@ async function main() {
     await publicarFaturamentoLive(blingToken, estoqueBling);
   } catch (err) {
     console.error('Erro ao publicar faturamento ao vivo:', err.response?.data || err.message);
+  }
+
+  // Mesma lógica de reaproveitar o estoqueBling acima. Essa é a camada que
+  // avisa o dono quando o saldo do Bling fica negativo (venda confirmada
+  // sem produto de verdade) — não corrige nada sozinha, só alerta.
+  try {
+    await rodarVigiaFuro(estoqueBling);
+  } catch (err) {
+    console.error('Erro no vigia de furo de estoque:', err.response?.data || err.message);
   }
 }
 

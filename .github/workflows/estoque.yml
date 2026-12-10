@@ -28,10 +28,11 @@ jobs:
 
       - run: npm install
 
-      # Um único step: ML e Bagy rodam no mesmo processo Node, reaproveitando
-      # o mesmo access token do Bling. Chamar getBlingAccessToken() duas
-      # vezes na mesma execução quebra — o Bling gira o refresh_token a cada
-      # uso, e o segundo step ficaria com um token já invalidado pelo primeiro.
+      # Um único step: ML, Nuvemshop e o vigia de furo de estoque rodam no
+      # mesmo processo Node, reaproveitando o mesmo access token do Bling.
+      # Chamar getBlingAccessToken() duas vezes na mesma execução quebra — o
+      # Bling gira o refresh_token a cada uso, e o segundo step ficaria com
+      # um token já invalidado pelo primeiro.
       - run: npm run verificar
         env:
           BLING_CLIENT_ID: ${{ secrets.BLING_CLIENT_ID }}
