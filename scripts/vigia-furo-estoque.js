@@ -18,11 +18,19 @@
 const { enviarNotificacao } = require('../lib/notificar');
 const { publicarDados, buscarDadosPublicados } = require('../lib/supabase-publicar');
 
-function listarNegativos(estoqueBling) {
+function listarNegativos(estoqueBling, skusAnunciados) {
   const negativos = [];
   for (const sku in estoqueBling) {
-    const { saldo, nome } = estoqueBling[sku];
-    if (saldo < 0) negativos.push({ sku, nome, saldo });
+    const { saldo, nome, outrosDepositos = 0 } = estoqueBling[sku];
+    if (saldo < 0) {
+      negativos.push({
+        sku,
+        nome,
+        saldo,
+        outrosDepositos,
+        anunciado: skusAnunciados ? skusAnunciados.has(sku) : null,
+      });
+    }
   }
   return negativos;
 }
@@ -32,7 +40,7 @@ function formatarAlertaNovos(novos) {
   const separador = '----------------------------';
   let corpo = `*FURO DE ESTOQUE DETECTADO*\n${novos.length} produto(s) venderam sem ter estoque de verdade no deposito site/ML\n`;
   for (const item of novos.slice(0, LIMITE_ITENS)) {
-    corpo += `\n${separador}\n*${item.nome || 'sem nome'}*\nSKU ${item.sku}\nSaldo no Bling: ${item.saldo}\n`;
+    corpo += `\n${separador}\n*${item.nome || 'sem nome'}*\nSKU ${item.sku}\nSaldo no site/ML: ${item.saldo}${item.outrosDepositos > 0 ? ` (tem ${item.outrosDepositos} em outros depositos)` : ' (nenhum em outro deposito)'}\n`;
   }
   if (novos.length > LIMITE_ITENS) {
     corpo += `\n${separador}\n... e mais ${novos.length - LIMITE_ITENS} produto(s). Veja todos no painel.`;
@@ -41,8 +49,10 @@ function formatarAlertaNovos(novos) {
   return corpo;
 }
 
-async function rodarVigiaFuro(estoqueBling) {
-  const negativosAgora = listarNegativos(estoqueBling);
+// skusAnunciados (opcional): SKUs com anúncio ativo. Só eles geram alerta —
+// bike e item que não vai pro e-commerce não causam furo online.
+async function rodarVigiaFuro(estoqueBling, skusAnunciados = null) {
+  const negativosAgora = listarNegativos(estoqueBling, skusAnunciados);
   const skusAgora = negativosAgora.map((n) => n.sku);
 
   const estadoAnterior = (await buscarDadosPublicados('furo-estoque-estado.json')) || { skus: [] };
@@ -52,8 +62,8 @@ async function rodarVigiaFuro(estoqueBling) {
   await publicarDados('furo-estoque-estado.json', { skus: skusAgora });
 
   if (skusNovos.length > 0) {
-    const itensNovos = negativosAgora.filter((n) => skusNovos.includes(n.sku));
-    await enviarNotificacao(formatarAlertaNovos(itensNovos), `Furo de estoque: ${skusNovos.length} produto(s) novo(s)`);
+    const itensNovos = negativosAgora.filter((n) => skusNovos.includes(n.sku) && n.anunciado !== false);
+    if (itensNovos.length) await enviarNotificacao(formatarAlertaNovos(itensNovos), `Furo de estoque: ${skusNovos.length} produto(s) novo(s)`);
     console.log(`Alerta de furo enviado: ${skusNovos.length} produto(s) novo(s) negativo(s).`);
   }
 

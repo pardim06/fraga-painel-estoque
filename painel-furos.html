@@ -159,7 +159,7 @@
 
     if (lista.length > 0) {
       html += '<div class="table-scroll rise" style="animation-delay:.08s"><table><thead><tr>' +
-        '<th>Produto</th><th>SKU</th><th>Saldo no Bling</th><th>Negativo desde</th>' +
+        '<th>Produto</th><th>SKU</th><th>Saldo no site/ML</th><th>Em outros depósitos</th><th>O que fazer</th><th>Negativo desde</th>' +
         '</tr></thead><tbody>';
 
       lista.forEach((item) => {
@@ -167,6 +167,11 @@
           '<td class="produto" style="max-width:320px" title="' + escapeHtml(item.nome) + '">' + escapeHtml(item.nome || 'sem nome') + '</td>' +
           '<td>' + escapeHtml(item.sku) + '</td>' +
           '<td style="color:var(--alert); font-weight:600;">' + item.saldo + '</td>' +
+          '<td>' + (item.outrosDepositos ?? '—') + '</td>' +
+          '<td>' + (item.outrosDepositos > 0
+            ? '<span class="status-badge warn">Acertar/transferir</span>'
+            : '<span class="status-badge alert">Conferir físico</span>') +
+            (item.anunciado === false ? ' <span class="status-badge neutral">não anunciado</span>' : '') + '</td>' +
           '<td>' + formatarData(item.desde) + '</td>' +
           '</tr>';
       });

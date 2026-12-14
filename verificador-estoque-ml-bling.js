@@ -442,7 +442,7 @@ async function main() {
   // avisa o dono quando o saldo do Bling fica negativo (venda confirmada
   // sem produto de verdade) — não corrige nada sozinha, só alerta.
   try {
-    await rodarVigiaFuro(estoqueBling);
+    await rodarVigiaFuro(estoqueBling, new Set(Object.keys(estoqueML)));
   } catch (err) {
     console.error('Erro no vigia de furo de estoque:', err.response?.data || err.message);
   }
