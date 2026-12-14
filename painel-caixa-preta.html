@@ -194,7 +194,7 @@
         html += '<tr>' +
           '<td>' + formatarData(m.em) + '</td>' +
           '<td class="produto" style="max-width:300px" title="' + escapeHtml(m.nome) + '">' + escapeHtml(m.nome || 'sem nome') + '</td>' +
-          '<td>' + escapeHtml(m.sku) + '</td>' +
+          '<td>' + escapeHtml(m.sku) + (m.anunciado === false ? ' <span class="status-badge neutral">não anunciado</span>' : '') + '</td>' +
           '<td style="white-space:nowrap">' + m.antes + ' → ' + m.depois + ' <b style="color:' + cor + '">(' + (m.delta > 0 ? '+' : '') + m.delta + ')</b></td>' +
           '<td style="max-width:360px">' + motivos.join('<br>') + '</td>' +
           '<td>' + (ROTULO_STATUS[m.status] || '') + '</td>' +

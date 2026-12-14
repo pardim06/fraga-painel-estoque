@@ -450,7 +450,7 @@ async function main() {
   // Caixa-preta: toda mudança de saldo no Bling precisa de um motivo
   // (pedido, cancelamento, nota de entrada). Sem motivo → alerta. Só lê.
   try {
-    await rodarCaixaPreta(blingToken, estoqueBling);
+    await rodarCaixaPreta(blingToken, estoqueBling, new Set(Object.keys(estoqueML)));
   } catch (err) {
     console.error('Erro na caixa-preta do estoque:', err.response?.data || err.message);
   }

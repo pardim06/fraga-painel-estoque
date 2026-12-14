@@ -216,7 +216,11 @@ function formatarAlerta(confirmados) {
 
 // ---------- principal ----------
 
-async function rodarCaixaPreta(token, estoqueBling) {
+// skusAnunciados: SKUs com anúncio ativo nos canais. Só eles geram alerta
+// no Telegram (bike, por exemplo, não é anunciada online — mexer no saldo
+// dela não causa furo). O painel continua registrando tudo.
+async function rodarCaixaPreta(token, estoqueBling, skusAnunciados = null) {
+  const anunciado = (sku) => !skusAnunciados || skusAnunciados.has(sku);
   const agora = new Date();
   const saldosAgora = {};
   for (const sku in estoqueBling) saldosAgora[sku] = estoqueBling[sku].saldo;
@@ -274,14 +278,14 @@ async function rodarCaixaPreta(token, estoqueBling) {
       mov.inexplicado = resta;
       mov.status = resta > 0 ? 'inexplicado' : 'explicado';
     }
-    if (resta > 0) confirmados.push({ ...p, inexplicado: resta });
+    if (resta > 0 && anunciado(p.sku)) confirmados.push({ ...p, inexplicado: resta });
   }
 
   for (const m of mudancas) {
     const lista = m.delta > 0 ? motivos.entradas : motivos.saidas;
     const { explicacoes, resta } = explicar(m.sku, Math.abs(m.delta), lista, cache.usados);
     const id = `${m.em}:${m.sku}`;
-    const mov = { id, ...m, explicacoes, inexplicado: resta, status: resta > 0 ? 'aguardando' : 'explicado' };
+    const mov = { id, ...m, anunciado: anunciado(m.sku), explicacoes, inexplicado: resta, status: resta > 0 ? 'aguardando' : 'explicado' };
     movimentos.unshift(mov);
     if (resta > 0) novosPendentes.push({ id, sku: m.sku, nome: m.nome, antes: m.antes, depois: m.depois, delta: m.delta, inexplicado: resta });
   }
