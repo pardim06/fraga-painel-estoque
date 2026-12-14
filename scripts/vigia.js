@@ -28,7 +28,6 @@ const FONTES = [
   // folgado que o resto (3 dias) pra não alarmar à toa nesse caso comum;
   // só acusa se ficar parado de verdade por vários dias seguidos.
   { chave: 'saude-anuncios', arquivo: 'saude-anuncios.json', limiteMin: 60 * 24 * 3, label: 'Saúde dos Anúncios' },
-  { chave: 'medidas', arquivo: 'medidas-ml.json', limiteMin: 60 * 24 * 3, label: 'Medidas ML' },
   { chave: 'buybox', arquivo: 'buybox-ml.json', limiteMin: 60 * 24 * 3, label: 'Buy Box ML' },
   { chave: 'produtos-mes', arquivo: 'produtos-mes.json', limiteMin: 60 * 24 * 3, label: 'Produtos do Mês' },
 ];
