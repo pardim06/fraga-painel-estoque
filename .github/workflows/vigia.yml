@@ -27,6 +27,8 @@ jobs:
       - run: npm run vigia
         env:
           CALLMEBOT_PHONE: ${{ secrets.CALLMEBOT_PHONE }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
           ZAPI_INSTANCE_URL: ${{ secrets.ZAPI_INSTANCE_URL }}
           WHATSAPP_DESTINO: ${{ secrets.WHATSAPP_DESTINO }}
