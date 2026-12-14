@@ -161,6 +161,34 @@ function calcularAlvoML(sku, saldoBling, estadoMovimento) {
   return Math.max(0, base - MARGEM_UNIDADES);
 }
 
+// ===== 4d. VENDAS RECENTES NO ML =====
+// Item que vendeu no ML nas últimas JANELA_VENDA_RECENTE_H horas pode estar
+// com o Bling ainda "atrasado" (o pedido não foi importado e o saldo não
+// baixou). Se a correção empurrasse o ML pra CIMA nesse momento, devolveria
+// ao anúncio a unidade que acabou de ser vendida — e outro comprador podia
+// levar a mesma peça (furo). Pra esses itens só se corrige pra BAIXO.
+const JANELA_VENDA_RECENTE_H = 6;
+
+async function getItensVendidosRecentesML(accessToken) {
+  const de = new Date(Date.now() - JANELA_VENDA_RECENTE_H * 3600000).toISOString();
+  const itens = new Set();
+  let offset = 0;
+  while (offset < 1000) {
+    const resp = await axios.get('https://api.mercadolibre.com/orders/search', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      params: { seller: ML_SELLER_ID, 'order.date_created.from': de, sort: 'date_desc', limit: 50, offset },
+      timeout: 20000,
+    });
+    const pedidos = resp.data.results || [];
+    for (const pedido of pedidos) {
+      for (const oi of pedido.order_items || []) if (oi.item?.id) itens.add(oi.item.id);
+    }
+    if (pedidos.length < 50) break;
+    offset += 50;
+  }
+  return itens;
+}
+
 // ===== 5. COMPARAÇÃO =====
 function compararEstoques(estoqueBling, estoqueML, estadoMovimento) {
   const divergencias = [];
@@ -213,9 +241,22 @@ function compararEstoques(estoqueBling, estoqueML, estadoMovimento) {
 // de 1 pra 2+), o anúncio no ML tem que voltar a mostrar a quantidade certa
 // sozinho — sem isso, um produto que foi reduzido pela margem ficaria preso
 // embaixo do que podia vender pra sempre, mesmo depois de corrigido o alvo.
-async function corrigirEstoqueML(accessToken, divergencias) {
+async function corrigirEstoqueML(accessToken, divergencias, vendidosRecentes) {
   for (const d of divergencias) {
     if (d.diferenca === 0) continue; // já bate com o alvo, nada a fazer
+
+    // Pra cima só se nenhum anúncio do SKU vendeu nas últimas horas (ver
+    // getItensVendidosRecentesML). Se não deu pra consultar os pedidos
+    // (vendidosRecentes = null), não arrisca: não sobe nada nesse ciclo.
+    if (d.diferenca > 0) {
+      const vendeuAgora = !vendidosRecentes || d.itens.some((it) => vendidosRecentes.has(it.itemId));
+      if (vendeuAgora) {
+        d.corrigido = false;
+        d.corrigidoDetalhe = 'Aumento adiado: venda recente no ML (aguardando o Bling baixar o pedido)';
+        console.log(`SKU ${d.sku}: aumento ${d.qtdML}→${d.qtdAlvoML} adiado (venda recente no ML)`);
+        continue;
+      }
+    }
 
     const resultadosPorItem = [];
     for (const item of d.itens) {
@@ -364,7 +405,15 @@ async function main() {
     console.log(`Aviso: ${semSkuNoBling.length} SKUs do ML não foram encontrados no Bling (verifique cadastro).`);
   }
 
-  await corrigirEstoqueML(mlToken, divergencias);
+  let vendidosRecentes = null;
+  try {
+    vendidosRecentes = await getItensVendidosRecentesML(mlToken);
+    console.log(`Itens vendidos no ML nas últimas ${JANELA_VENDA_RECENTE_H}h: ${vendidosRecentes.size}`);
+  } catch (err) {
+    console.error('Falha ao ler pedidos recentes do ML (aumentos ficam adiados):', err.response?.status || err.message);
+  }
+
+  await corrigirEstoqueML(mlToken, divergencias, vendidosRecentes);
   await registrarHistoricoCorrecoes(divergencias);
   await incrementarHistoricoMensal(divergencias.filter((d) => d.corrigido).length);
   await enviarAlertaRisco(divergencias);
