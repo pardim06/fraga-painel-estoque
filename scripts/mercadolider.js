@@ -15,10 +15,8 @@ const axios = require('axios');
 const { getMLAccessToken, getBlingAccessToken } = require('../lib/tokens');
 const { blingGet } = require('../lib/bling-http');
 const { publicarDados, buscarDadosPublicados } = require('../lib/supabase-publicar');
-const { LOJAS_ECOMMERCE } = require('../lib/lojas-ecommerce');
+const { contaComoVenda } = require('../lib/lojas-ecommerce');
 
-const SITUACAO_CANCELADO = 12;
-const SITUACAO_EM_ABERTO = 6; // pedido ainda não confirmado/pago — não é venda
 
 const META = {
   vendas60d: 1725,
@@ -101,8 +99,7 @@ async function buscarFaturamentoEcommerceMes(blingToken) {
     if (dados.length === 0) break;
 
     for (const p of dados) {
-      if (p.situacao?.id === SITUACAO_CANCELADO || p.situacao?.id === SITUACAO_EM_ABERTO) continue;
-      if (!LOJAS_ECOMMERCE.has(String(p.loja?.id))) continue;
+      if (!contaComoVenda(p)) continue;
       total += p.total || 0;
       quantidade++;
     }

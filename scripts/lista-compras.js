@@ -15,7 +15,7 @@
 //   sempre tem "vendedor" no pedido, e-commerce nunca tem) — confira em
 //   Vendas > Pedidos no Bling se algum dia os números não baterem.
 // - Ignora pedidos com situação "Cancelado" (id 12, padrão do sistema Bling).
-//   Se sua conta usa um fluxo de situações diferente, ajuste SITUACAO_CANCELADO.
+//   Regra de quais pedidos contam como venda: contaComoVenda (lib/lojas-ecommerce.js).
 // - Estoque atual = saldo do depósito "SITE / MERCADO LIVRE" (mesmo usado no
 //   verificador de estoque), não o estoque total da empresa.
 // - Produtos "pai" com variação (formato V) são ignorados — quem entra na
@@ -25,11 +25,9 @@ require('dotenv').config();
 const { getBlingAccessToken } = require('../lib/tokens');
 const { blingGet, aguardar } = require('../lib/bling-http');
 const { publicarDados } = require('../lib/supabase-publicar');
-const { LOJAS_ECOMMERCE } = require('../lib/lojas-ecommerce');
+const { contaComoVenda } = require('../lib/lojas-ecommerce');
 const BLING_DEPOSITO_ID = process.env.BLING_DEPOSITO_ID || '14887750294';
 
-const SITUACAO_CANCELADO = 12;
-const SITUACAO_EM_ABERTO = 6; // pedido ainda não confirmado/pago — não é venda
 
 const JANELA_DIAS = 90;
 const JANELA_RECENTE_DIAS = 30;
@@ -109,8 +107,7 @@ async function getPedidosVendas(token) {
     if (dados.length === 0) break;
 
     for (const p of dados) {
-      if (p.situacao?.id === SITUACAO_CANCELADO || p.situacao?.id === SITUACAO_EM_ABERTO) continue;
-      if (!LOJAS_ECOMMERCE.has(String(p.loja?.id))) continue;
+      if (!contaComoVenda(p)) continue;
       pedidos.push({ id: p.id, data: p.data });
     }
 
