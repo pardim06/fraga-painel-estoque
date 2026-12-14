@@ -6,6 +6,9 @@
 <title>Estoque Shopee · Fraga Bike Shop</title>
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="stylesheet" href="assets/estilo.css?v=202612142000">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/supabase-auth.js"></script>
+<script src="assets/ui-v3.js?v=202612142000"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -88,23 +91,89 @@
   <main class="content">
     <div class="page-head rise">
       <div>
-        <h1>Estoque Shopee</h1>
-        <div class="subtitle">Fraga Bike Shop · Bling × Shopee</div>
+        <div class="crumbs">Estoque <span>›</span> <b>Shopee</b></div>
+        <h1>Shopee</h1>
+        <div class="subtitle" id="sub-atualizado">Vendas do canal e integração de estoque</div>
       </div>
-      <div class="badge-live"><span class="dot" style="background:var(--warn);"></span> Em construção</div>
+      <div class="acoes">
+        <div class="badge-live"><span class="dot" style="background:var(--warn)"></span> Estoque: integração pendente</div>
+      </div>
     </div>
 
-    <div class="info-banner rise" style="animation-delay:.04s">
-      A conta de desenvolvedor e o app já foram aprovados no Shopee Open Platform e a loja está autorizada. Falta resolver um bloqueio da própria Shopee: o app foi criado na categoria "Livestream Management", que não libera a API de atualização de estoque (update_stock). Assim que isso for liberado, o verificador Bling × Shopee entra aqui, no mesmo formato do Estoque Nuvemshop.
-    </div>
+    <div id="conteudo"></div>
 
-    <div class="empty-state rise" style="animation-delay:.1s; color:var(--ink-faint);">
-      <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 6v5l3 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.6"/></svg>
-      Aguardando liberação da API de estoque pela Shopee
-    </div>
-
-    <footer>Painel interno · integração em desenvolvimento</footer>
+    <footer>Vendas da Shopee vêm dos pedidos importados no Bling (loja Shopee), sem cancelados. A sincronização automática de estoque Bling × Shopee depende de a Shopee liberar a API de atualização de estoque pro app.</footer>
   </main>
 </div>
+
+<script>
+  const { esc, num, moeda, moedaCurta, haQuanto, dataRelativa, variacao, tagDelta } = UI;
+  const CANAL = 'Shopee', COR = '#ea6a12';
+
+  async function carregar() {
+    document.getElementById('conteudo').innerHTML = '<div class="loading-state">Carregando…</div>';
+    let c = null;
+    try { c = await buscarDados('painel-comercial.json'); } catch {}
+    render(c);
+  }
+
+  function render(c) {
+    const v = c?.porCanal?.[CANAL];
+    const ant = c?.mesAnterior;
+    const nomeMes = c ? UI.MESES[Number(c.mesAtual.slice(5, 7)) - 1] : '';
+    const nomeAnt = ant ? UI.MESES[Number(ant.mes.slice(5, 7)) - 1] : '';
+    if (c) document.getElementById('sub-atualizado').textContent = 'Vendas do canal e integração de estoque · atualizado ' + haQuanto(c.atualizadoEm);
+
+    let html = '<div class="bento rise">';
+    if (v) {
+      const total = Object.values(c.porCanal).reduce((s, x) => s + x.total, 0) || 1;
+      const part = v.total / total * 100;
+      const partAnt = ant?.porCanal && ant.total ? (ant.porCanal[CANAL] || 0) / ant.total * 100 : null;
+      html += '<div class="card card-heroi span-5"><div class="card-titulo"><span class="ponto" style="background:' + COR + '"></span>Vendas na Shopee em ' + nomeMes + '</div>' +
+        '<div class="numero-heroi moeda"><small>R$</small>' + num(Math.round(v.total)) + '</div>' +
+        '<div class="linha-kpi"><span><b>' + num(v.quantidade) + '</b> pedidos</span><span class="sep-v"></span><span>ticket <b>' + moeda(v.quantidade ? v.total / v.quantidade : 0) + '</b></span></div>' +
+        '<div class="segmentos grossa"><span style="width:' + part + '%; background:' + COR + '"></span></div>' +
+        '<div class="legenda"><span><i style="background:' + COR + '"></i>' + num(part, 1) + '% do faturamento do e-commerce</span>' +
+        (partAnt !== null ? '<span>' + num(partAnt, 1) + '% em ' + nomeAnt + '</span>' : '') + '</div></div>';
+      html += '<div class="span-7" style="display:grid; grid-template-columns:repeat(3,1fr); gap:12px;">';
+      html += '<div class="card metrica"><div class="card-titulo">Vendas hoje</div><div class="valor">' + moedaCurta(v.hoje || 0) + '</div><div class="card-rodape" style="margin-top:10px">só pedidos da Shopee</div></div>';
+      html += '<div class="card metrica"><div class="card-titulo">' + (nomeAnt ? nomeAnt[0].toUpperCase() + nomeAnt.slice(1) + ' inteiro' : 'Mês passado') + '</div><div class="valor">' + (ant?.porCanal ? moedaCurta(ant.porCanal[CANAL] || 0) : '—') + '</div><div class="card-rodape" style="margin-top:10px">pra comparar com o ritmo de agora</div></div>';
+      html += '<div class="card metrica"><div class="card-titulo">Projeção do mês</div><div class="valor">' + (c.projecao && c.faturamentoTotal ? moedaCurta(c.projecao * v.total / c.faturamentoTotal) : '—') + '</div><div class="card-rodape" style="margin-top:10px">mantida a participação atual</div></div>';
+      html += '</div>';
+    } else {
+      html += '<div class="card span-12"><div class="empty-mini">Sem vendas da Shopee registradas neste mês ainda (ou o painel comercial ainda não atualizou).</div></div>';
+    }
+    html += '</div>';
+
+    // integração + últimas vendas
+    const passos = [
+      ['ok', 'Conta de desenvolvedor aprovada no Shopee Open Platform'],
+      ['ok', 'Loja autorizada no app'],
+      ['ok', 'Vendas da Shopee entrando no faturamento e na lista de compras'],
+      ['pendente', 'Liberar a API de atualização de estoque (o app foi criado na categoria "Livestream Management", que não dá acesso ao update_stock)'],
+      ['futuro', 'Verificador Bling × Shopee corrigindo estoque sozinho, igual ML e Nuvemshop'],
+    ];
+    html += '<div class="bento rise" style="animation-delay:.05s">';
+    html += '<div class="card span-5"><div class="section-title">Integração de estoque</div><div class="card-rodape" style="margin-top:2px">O que falta pra Shopee ter correção automática</div>' +
+      '<div class="acoes-lista" style="margin-top:8px">' + passos.map(([s, t]) =>
+        '<div class="acao-item ' + (s === 'pendente' ? 'media' : '') + '" style="cursor:default"><span class="ic" style="' + (s === 'ok' ? 'background:var(--ok-bg); color:var(--ok)' : '') + '">' +
+        (s === 'ok' ? '<svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M4.5 10.5l3.5 3.5 7.5-8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+          : s === 'pendente' ? '<svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 6v5l3 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/></svg>'
+          : '<svg width="16" height="16" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="2" fill="currentColor"/></svg>') +
+        '</span><div><div class="tit" style="font-size:13px; font-weight:400; color:' + (s === 'futuro' ? 'var(--ink-faint)' : 'var(--ink)') + '">' + esc(t) + '</div></div><span></span></div>').join('') + '</div></div>';
+
+    const vendas = (c?.ultimasVendas || []).filter((x) => x.canal === CANAL);
+    html += '<div class="card span-7"><div class="section-title">Últimas vendas na Shopee</div><div class="card-rodape" style="margin-top:2px">Entre os pedidos mais recentes de todos os canais</div>' +
+      (vendas.length ? '<div class="feed" style="grid-template-columns:1fr; margin-top:6px">' + vendas.map((x) =>
+        '<div class="feed-item"><span class="dot" style="background:' + COR + '"></span><div style="min-width:0"><div class="prod">' + esc(x.produto || 'Pedido ' + x.pedidoId) + '</div>' +
+        '<div class="meta-info">' + dataRelativa(x.data, c.hoje) + '</div></div><div class="v">' + moeda(x.valor, 2) + '</div></div>').join('') + '</div>'
+        : '<div class="empty-mini">Nenhuma venda da Shopee entre as mais recentes.</div>') + '</div>';
+    html += '</div>';
+
+    document.getElementById('conteudo').innerHTML = html;
+  }
+
+  verificarAcesso(carregar);
+</script>
 </body>
 </html>

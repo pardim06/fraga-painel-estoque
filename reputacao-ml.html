@@ -6,55 +6,9 @@
 <title>Reputação ML · Fraga Bike Shop</title>
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="stylesheet" href="assets/estilo.css?v=202612142000">
-<style>
-  .nivel-badge {
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 10px 18px;
-    border-radius: 999px;
-    font-weight: 700;
-    font-size: 15px;
-  }
-  .nivel-badge .bolinha { width: 10px; height: 10px; border-radius: 50%; }
-  .metrica-card {
-    background: var(--bg-panel);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 20px 22px;
-  }
-  .metrica-card .titulo { font-size: 13px; color: var(--ink-dim); margin-bottom: 4px; }
-  .metrica-card .valor { font-family: var(--font-display); font-size: 28px; font-weight: 700; }
-  .metrica-card .detalhe { font-size: 12px; color: var(--ink-faint); margin-top: 4px; }
-  .metrica-card .explicacao { font-size: 12px; color: var(--ink-dim); margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); line-height: 1.5; }
-  .metrica-card .contagem { font-size: 13px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
-  .metrica-card .contagem .zera { font-weight: 700; }
-  .metrica-card .proximas { font-size: 11.5px; color: var(--ink-faint); margin-top: 6px; line-height: 1.6; }
-  .estimativa-tag {
-    display: inline-block; font-size: 10.5px; font-weight: 700; text-transform: uppercase;
-    letter-spacing: .03em; color: var(--warn); background: var(--warn-bg);
-    padding: 1px 7px; border-radius: 999px; margin-left: 6px; vertical-align: middle;
-  }
-  .requisito-row {
-    display: flex; align-items: center; gap: 12px;
-    padding: 12px 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .requisito-row:last-child { border-bottom: none; }
-  .requisito-icone {
-    width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .requisito-icone.ok { background: var(--ok-bg); color: var(--ok); }
-  .requisito-icone.falta { background: var(--alert-bg); color: var(--alert); }
-  .requisito-corpo { flex: 1; min-width: 0; }
-  .requisito-titulo { font-size: 13.5px; font-weight: 600; color: var(--ink); }
-  .requisito-detalhe { font-size: 12px; color: var(--ink-dim); margin-top: 2px; }
-  .requisito-falta-tag {
-    font-size: 11px; font-weight: 700; color: var(--alert);
-    background: var(--alert-bg); padding: 2px 9px; border-radius: 999px; flex-shrink: 0;
-  }
-</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/supabase-auth.js"></script>
+<script src="assets/ui-v3.js?v=202612142000"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -137,195 +91,142 @@
   <main class="content">
     <div class="page-head rise">
       <div>
+        <div class="crumbs">Mercado Livre <span>›</span> <b>Reputação</b></div>
         <h1>Reputação no Mercado Livre</h1>
-        <div class="subtitle">Fraga Bike Shop · termômetro do vendedor</div>
+        <div class="subtitle" id="sub-atualizado">Termômetro do vendedor e requisitos do MercadoLíder Platinum</div>
       </div>
-      <div class="badge-live"><span class="dot"></span> Atualiza a cada 5min</div>
+      <div class="acoes">
+        <div class="badge-live"><span class="dot"></span> Atualiza a cada 5 min</div>
+      </div>
     </div>
 
     <div id="conteudo"></div>
 
-    <footer>Painel interno · dados direto da API de reputação do Mercado Livre (últimos 60 dias) · a contagem regressiva de reclamação é uma estimativa reconstruída (o ML não documenta o critério exato da métrica)</footer>
+    <footer>Dados da API de reputação do Mercado Livre (últimos 60 dias). A contagem regressiva de reclamações é uma estimativa reconstruída (o ML não documenta o critério exato). Os requisitos do Platinum foram pesquisados fora da API: confira também em Reputação › MercadoLíder no painel de vendedor.</footer>
   </main>
 </div>
 
 <script>
-  function formatarData(iso) {
-    if (!iso) return '—';
-    const d = new Date(iso);
-    return d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-  }
+  const { esc, num, moeda, moedaCurta, haQuanto } = UI;
 
-  function formatarPct(taxa) {
-    if (taxa === null || taxa === undefined) return '—';
-    return (taxa * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + '%';
-  }
-
-  const NIVEIS = {
-    '5_green': { label: 'Excelente', cor: 'var(--ok)', bg: 'var(--ok-bg)' },
-    '4_light_green': { label: 'Bom', cor: 'var(--ok)', bg: 'var(--ok-bg)' },
-    '3_yellow': { label: 'Regular', cor: 'var(--warn)', bg: 'var(--warn-bg)' },
-    '2_orange': { label: 'Atenção', cor: 'var(--alert)', bg: 'var(--alert-bg)' },
-    '1_red': { label: 'Crítico', cor: 'var(--alert)', bg: 'var(--alert-bg)' },
-  };
+  const NIVEIS = [
+    { id: '1_red', label: 'Crítico', cor: '#e5484d' },
+    { id: '2_orange', label: 'Atenção', cor: '#f76b15' },
+    { id: '3_yellow', label: 'Regular', cor: '#f5b400' },
+    { id: '4_light_green', label: 'Bom', cor: '#7cc35b' },
+    { id: '5_green', label: 'Excelente', cor: '#22a06b' },
+  ];
+  const LIMITES = { cancelamento: 0.005, reclamacao: 0.01, atraso: 0.06 };
+  const POWER = { platinum: 'Platinum', gold: 'Gold', silver: 'Silver' };
 
   async function carregar() {
     document.getElementById('conteudo').innerHTML = '<div class="loading-state">Carregando…</div>';
-
+    let dados = null, detalhe = null, plat = null;
     try {
-      const [dados, detalhe, platinum] = await Promise.all([
+      [dados, detalhe, plat] = await Promise.all([
         buscarDados('reputacao-ml.json'),
         buscarDados('reputacao-detalhe.json'),
         buscarDados('mercadolider-platinum.json'),
       ]);
-      if (!dados) throw new Error('sem dados');
-      render(dados, detalhe, platinum);
-    } catch (err) {
-      document.getElementById('conteudo').innerHTML =
-        '<div class="error-state">Não foi possível carregar os dados de reputação. O arquivo reputacao-ml.json só existe depois da primeira execução do workflow "Verificar perguntas e reputação no Mercado Livre".' +
-        '<span class="detail">' + escapeHtml(err.message) + '</span></div>';
+    } catch {}
+    if (!dados) {
+      document.getElementById('conteudo').innerHTML = '<div class="error-state">Ainda sem dados. Aparecem depois da primeira execução do verificador de perguntas e reputação do Mercado Livre.</div>';
+      return;
     }
+    render(dados, detalhe, plat);
   }
 
-  function formatarDataCurta(iso) {
-    if (!iso) return '—';
-    return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-  }
+  const pct = (t, c = 2) => t === null || t === undefined ? '—' : num(t * 100, c) + '%';
+  const dataCurta = (iso) => iso ? new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '—';
 
-  function contagemHtml(resumo) {
-    if (!resumo || resumo.quantidade === 0) return '';
+  function render(d, det, plat) {
+    const m = d.metricas || {};
+    const idx = NIVEIS.findIndex((n) => n.id === d.nivel);
+    const nv = NIVEIS[idx] || { label: d.nivel || '—', cor: 'var(--ink-faint)' };
+    document.getElementById('sub-atualizado').textContent = 'Termômetro do vendedor e requisitos do MercadoLíder Platinum · atualizado ' + haQuanto(d.atualizadoEm);
 
-    let html = '<div class="contagem">';
-    if (resumo.diasParaZerar > 0) {
-      html += 'Zera em <span class="zera">' + resumo.diasParaZerar + ' dia(s)</span> se não houver nova ocorrência';
-    } else {
-      html += 'Já deveria estar zerando, confira o painel do ML';
-    }
-    html += '</div>';
+    const estourados = Object.keys(LIMITES).filter((k) => (m[k]?.taxa ?? 0) > LIMITES[k]);
 
-    const proximas = resumo.ocorrencias.slice(0, 3);
-    if (proximas.length > 0) {
-      html += '<div class="proximas">Próximas a sair: ' +
-        proximas.map((o) => formatarDataCurta(o.saiEm) + ' (faltam ' + o.diasRestantes + 'd)').join(' · ') +
-        '</div>';
-    }
+    // ---- topo: termômetro + taxas
+    let html = '<div class="bento rise">';
+    html += '<div class="card card-heroi span-5' + (idx >= 3 && !estourados.length ? ' bom' : '') + '">' +
+      '<div class="card-titulo"><span class="ponto" style="background:' + nv.cor + '"></span>Termômetro' + (d.nickname ? ' · ' + esc(d.nickname) : '') + '</div>' +
+      '<div class="numero-heroi" style="color:' + nv.cor + '">' + esc(nv.label) + '</div>' +
+      '<div class="linha-kpi"><span>MercadoLíder <b>' + esc(POWER[d.powerSeller] || d.powerSeller || 'nenhum') + '</b></span><span class="sep-v"></span>' +
+        '<span><b>' + num(m.vendas60d ?? 0) + '</b> vendas em 60 dias</span></div>' +
+      '<div style="display:grid; grid-template-columns:repeat(5,1fr); gap:4px; margin-top:16px">' +
+        NIVEIS.map((n, i) => '<div title="' + n.label + '" style="height:10px; border-radius:3px; background:' + n.cor + '; opacity:' + (i === idx ? 1 : .22) + '"></div>').join('') + '</div>' +
+      '<div style="display:flex; justify-content:space-between; font-size:11px; color:var(--ink-faint); margin-top:6px"><span>Crítico</span><span>Excelente</span></div>' +
+      '</div>';
 
-    return html;
-  }
-
-  function formatarMoeda(v) {
-    if (v === null || v === undefined) return '—';
-    return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
-  }
-
-  function formatarValorRequisito(req) {
-    if (req.tipo === 'moeda') return formatarMoeda(req.atual);
-    if (req.tipo === 'taxa_max') return formatarPct(req.atual);
-    if (req.tipo === 'nivel') return NIVEIS[req.atual]?.label || req.atual || '—';
-    return (req.atual ?? '—').toLocaleString('pt-BR');
-  }
-
-  function formatarMetaRequisito(req) {
-    if (req.tipo === 'moeda') return formatarMoeda(req.meta);
-    if (req.tipo === 'taxa_max') return 'até ' + formatarPct(req.meta);
-    if (req.tipo === 'nivel') return NIVEIS[req.meta]?.label || req.meta;
-    return req.meta.toLocaleString('pt-BR');
-  }
-
-  function platinumHtml(platinum) {
-    if (!platinum || !Array.isArray(platinum.requisitos)) return '';
-
-    let html = '<div class="section-header rise" style="animation-delay:.14s; margin-top:24px;">' +
-      '<div class="section-title">Progresso pro MercadoLíder Platinum ' +
-      '<span class="count-chip' + (platinum.totalFaltantes > 0 ? ' alert' : '') + '">' +
-      (platinum.totalRequisitos - platinum.totalFaltantes) + '/' + platinum.totalRequisitos + '</span></div></div>';
-
-    html += '<div class="metrica-card rise" style="animation-delay:.16s">';
-    platinum.requisitos.forEach((req) => {
-      html += '<div class="requisito-row">' +
-        '<div class="requisito-icone ' + (req.cumprido ? 'ok' : 'falta') + '">' +
-        (req.cumprido
-          ? '<svg width="13" height="13" viewBox="0 0 20 20" fill="none"><path d="M4 10.5l4 4 8-9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-          : '<svg width="13" height="13" viewBox="0 0 20 20" fill="none"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>') +
-        '</div>' +
-        '<div class="requisito-corpo">' +
-        '<div class="requisito-titulo">' + escapeHtml(req.titulo) + '</div>' +
-        '<div class="requisito-detalhe">' + (
-          req.tipo === 'nivel'
-            ? 'Nível atual: ' + formatarValorRequisito(req) + ' · necessário: ' + formatarMetaRequisito(req)
-            : formatarValorRequisito(req) + ' de ' + formatarMetaRequisito(req) + ' necessário(s)'
-        ) + '</div>' +
-        '</div>' +
-        (req.cumprido ? '' : '<div class="requisito-falta-tag">falta</div>') +
-        '</div>';
+    html += '<div class="card span-7"><div class="cab-card"><div><div class="section-title">Taxas dos últimos 60 dias</div>' +
+      '<div class="card-rodape" style="margin-top:2px">Traço = limite do MercadoLíder Platinum</div></div>' +
+      (estourados.length ? '<span class="pill alert">' + estourados.length + ' acima do limite</span>' : '<span class="pill ok">Tudo dentro</span>') + '</div>';
+    [['cancelamento', 'Cancelamento', 'Pedidos que você cancelou depois de vendidos. Furo de estoque é a causa mais direta.'],
+     ['reclamacao', 'Reclamação', 'Compradores que abriram reclamação (produto errado, defeito, atendimento…).'],
+     ['atraso', 'Atraso no envio', 'Pedidos despachados depois do prazo prometido.']].forEach(([k, rot, exp]) => {
+      const t = m[k]?.taxa, lim = LIMITES[k];
+      const teto = Math.max(lim * 2, (t || 0) * 1.25), acima = t > lim;
+      const qtd = m[k]?.quantidade;
+      html += '<div class="taxa" style="margin-top:16px"><div class="taxa-topo"><span>' + rot + (qtd !== undefined ? ' <span style="color:var(--ink-faint)">· ' + qtd + '</span>' : '') + '</span>' +
+        '<b class="' + (acima ? 'alert' : '') + '">' + pct(t) + ' <span style="color:var(--ink-faint); font-weight:400">/ ' + pct(lim, 1) + '</span></b></div>' +
+        '<div class="taxa-trilho"><div class="cheio' + (acima ? ' alert' : '') + '" style="width:' + Math.min((t || 0) / teto * 100, 100) + '%"></div><div class="lim" style="left:' + lim / teto * 100 + '%"></div></div>' +
+        '<div style="font-size:11.5px; color:var(--ink-faint); margin-top:6px">' + exp + '</div></div>';
     });
-    html += '</div>';
+    html += '</div></div>';
 
-    html += '<div class="updated-at" style="margin-top:10px; border-top:none; padding-top:0;">' + escapeHtml(platinum.observacao) + '</div>';
+    // ---- contagem regressiva
+    if (det && (det.cancelamento || det.reclamacao)) {
+      html += '<div class="bento rise" style="animation-delay:.05s">';
+      html += blocoContagem('Cancelamentos', det.cancelamento, 'span-6');
+      html += blocoContagem('Reclamações', det.reclamacao, 'span-6');
+      html += '</div>';
+    }
 
-    return html;
-  }
-
-  function escapeHtml(texto) {
-    const div = document.createElement('div');
-    div.textContent = texto ?? '';
-    return div.innerHTML;
-  }
-
-  function render(dados, detalhe, platinum) {
-    const { atualizadoEm, nickname, nivel, powerSeller, metricas } = dados;
-    const nivelInfo = NIVEIS[nivel] || { label: nivel || '—', cor: 'var(--ink-dim)', bg: 'var(--bg-raised)' };
-
-    let html = '';
-
-    html += '<div class="rise" style="display:flex; align-items:center; gap:10px; margin-bottom:18px;">';
-    html += '  <div class="nivel-badge" style="background:' + nivelInfo.bg + '; color:' + nivelInfo.cor + ';">' +
-      '<span class="bolinha" style="background:' + nivelInfo.cor + ';"></span>' + nivelInfo.label + '</div>';
-    html += '  <span style="font-size:12.5px; color:var(--ink-faint);">Termômetro de reputação</span>';
-    html += '</div>';
-
-    const ICONE_CONTA = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="7.5" r="3" stroke="currentColor" stroke-width="1.6"/><path d="M3.8 17c.7-3.2 3.4-5 6.2-5s5.5 1.8 6.2 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
-    const ICONE_POWER = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M10 2l1.9 4.6 5 .4-3.8 3.3 1.2 4.9L10 12.7l-4.3 2.5 1.2-4.9L3.1 7l5-.4L10 2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-    const ICONE_VENDAS = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M5 3h10v14l-5-2.5L5 17V3z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-
-    html += '<div class="kpi-grid rise" style="animation-delay:.03s">';
-    html += '  <div class="kpi-card"><div class="icon-wrap">' + ICONE_CONTA + '</div><div class="lbl">Conta</div><div class="val" style="font-size:18px;">' + (nickname || '—') + '</div></div>';
-    html += '  <div class="kpi-card"><div class="icon-wrap">' + ICONE_POWER + '</div><div class="lbl">Power Seller</div><div class="val" style="font-size:18px;">' + (powerSeller || '—') + '</div></div>';
-    html += '  <div class="kpi-card"><div class="icon-wrap">' + ICONE_VENDAS + '</div><div class="lbl">Vendas concluídas (60 dias)</div><div class="val">' + (metricas?.vendas60d ?? '—') + '</div></div>';
-    html += '</div>';
-    html += '<div class="updated-at rise" style="animation-delay:.05s; margin-top:10px; border-top:none; padding-top:0;">Última atualização: ' + formatarData(atualizadoEm) + '</div>';
-
-    html += '<div class="section-header rise" style="animation-delay:.08s"><div class="section-title">Taxas (últimos 60 dias)</div></div>';
-    html += '<div class="kpi-grid rise" style="animation-delay:.1s">';
-
-    html += '  <div class="metrica-card">' +
-      '<div class="titulo">Taxa de cancelamento</div>' +
-      '<div class="valor" style="color:' + (metricas?.cancelamento?.taxa > 0.005 ? 'var(--alert)' : 'var(--ink)') + ';">' + formatarPct(metricas?.cancelamento?.taxa) + '</div>' +
-      '<div class="detalhe">' + (metricas?.cancelamento?.quantidade ?? 0) + ' pedido(s) cancelado(s) · limite MercadoLíder Platinum: 0,5%</div>' +
-      '<div class="explicacao">Pedidos que você cancelou depois de vendidos. Furo de estoque é uma das causas mais diretas.</div>' +
-      contagemHtml(detalhe?.cancelamento) +
-      '</div>';
-
-    html += '  <div class="metrica-card">' +
-      '<div class="titulo">Taxa de reclamação' + (detalhe?.reclamacao?.estimativa ? '<span class="estimativa-tag">contagem estimada</span>' : '') + '</div>' +
-      '<div class="valor" style="color:' + (metricas?.reclamacao?.taxa > 0.01 ? 'var(--alert)' : 'var(--ink)') + ';">' + formatarPct(metricas?.reclamacao?.taxa) + '</div>' +
-      '<div class="detalhe">' + (metricas?.reclamacao?.quantidade ?? 0) + ' reclamação(ões) · limite MercadoLíder Platinum: 1%</div>' +
-      '<div class="explicacao">Compradores que abriram reclamação após a compra (produto errado, atraso, problema no atendimento etc.).</div>' +
-      contagemHtml(detalhe?.reclamacao) +
-      '</div>';
-
-    html += '  <div class="metrica-card">' +
-      '<div class="titulo">Taxa de atraso no envio</div>' +
-      '<div class="valor" style="color:' + (metricas?.atraso?.taxa > 0.06 ? 'var(--alert)' : 'var(--ink)') + ';">' + formatarPct(metricas?.atraso?.taxa) + '</div>' +
-      '<div class="detalhe">' + (metricas?.atraso?.quantidade ?? 0) + ' envio(s) atrasado(s) · limite MercadoLíder Platinum: 6%</div>' +
-      '<div class="explicacao">Pedidos despachados depois do prazo prometido ao comprador.</div>' +
-      '</div>';
-
-    html += '</div>';
-
-    html += platinumHtml(platinum);
+    // ---- Platinum
+    if (plat && Array.isArray(plat.requisitos)) {
+      const ok = plat.totalRequisitos - plat.totalFaltantes;
+      html += '<div class="card rise" style="animation-delay:.1s; margin-top:14px"><div class="cab-card"><div><div class="section-title">Progresso pro MercadoLíder Platinum</div>' +
+        '<div class="card-rodape" style="margin-top:2px">' + ok + ' de ' + plat.totalRequisitos + ' requisitos cumpridos</div></div>' +
+        '<div style="width:180px"><div class="taxa-trilho"><div class="cheio" style="width:' + ok / plat.totalRequisitos * 100 + '%"></div></div></div></div>' +
+        '<div class="acoes-lista" style="margin-top:6px; display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:8px">' +
+        plat.requisitos.map(requisito).join('') + '</div></div>';
+    }
 
     document.getElementById('conteudo').innerHTML = html;
+  }
+
+  function blocoContagem(titulo, r, span) {
+    let h = '<div class="card ' + span + '"><div class="section-title">' + titulo + ' que ainda contam' +
+      (r?.estimativa ? ' <span class="pill" style="margin-left:6px; font-weight:500">estimativa</span>' : '') + '</div>';
+    if (!r || !r.quantidade) {
+      return h + '<div class="tudo-certo" style="padding:14px 0 4px"><span class="ic"><svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M4.5 10.5l3.5 3.5 7.5-8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Nenhuma na janela de 60 dias.</div></div>';
+    }
+    h += '<div class="linha-kpi" style="margin-top:10px"><span><b>' + r.quantidade + '</b> na janela</span><span class="sep-v"></span>' +
+      '<span>' + (r.diasParaZerar > 0 ? 'zera em <b>' + r.diasParaZerar + ' dia' + (r.diasParaZerar === 1 ? '' : 's') + '</b> sem nova ocorrência' : 'já deveria estar zerando') + '</span></div>';
+    const janela = 60;
+    h += '<div style="margin-top:14px; display:flex; flex-direction:column; gap:8px">' + (r.ocorrencias || []).slice(0, 5).map((o) =>
+      '<div style="display:grid; grid-template-columns:84px 1fr 66px; gap:10px; align-items:center; font-size:12.5px">' +
+      '<span style="color:var(--ink-dim)">sai ' + dataCurta(o.saiEm) + '</span>' +
+      '<div class="taxa-trilho"><div class="cheio" style="width:' + Math.max(2, Math.min(100, (1 - o.diasRestantes / janela) * 100)) + '%; background:var(--warn)"></div></div>' +
+      '<span style="text-align:right; font-variant-numeric:tabular-nums">' + o.diasRestantes + 'd</span></div>').join('') + '</div>';
+    if ((r.ocorrencias || []).length > 5) h += '<div class="card-rodape" style="margin-top:10px">+ ' + (r.ocorrencias.length - 5) + ' saindo depois</div>';
+    return h + '</div>';
+  }
+
+  function requisito(r) {
+    const fmt = (v) => r.tipo === 'moeda' ? moedaCurta(v || 0) : r.tipo === 'taxa_max' ? pct(v) : r.tipo === 'nivel' ? (NIVEIS.find((n) => n.id === v)?.label || v || '—') : num(v ?? 0);
+    const meta = r.tipo === 'taxa_max' ? 'até ' + pct(r.meta, 1) : fmt(r.meta);
+    let barra = '';
+    if (r.tipo === 'contagem' || r.tipo === 'moeda') {
+      barra = '<div class="taxa-trilho" style="margin-top:8px"><div class="cheio" style="width:' + Math.min(100, (r.atual || 0) / r.meta * 100) + '%' + (r.cumprido ? '' : '; background:var(--warn)') + '"></div></div>';
+    }
+    return '<div class="acao-item' + (r.cumprido ? '' : ' media') + '" style="cursor:default; align-items:flex-start">' +
+      '<span class="ic" style="' + (r.cumprido ? 'background:var(--ok-bg); color:var(--ok)' : '') + '">' +
+      (r.cumprido ? '<svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M4.5 10.5l3.5 3.5 7.5-8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+        : '<svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 5.5v5.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="10" cy="14.3" r="1.1" fill="currentColor"/></svg>') + '</span>' +
+      '<div style="min-width:0"><div class="tit">' + esc(r.titulo) + '</div>' +
+      '<div class="desc">' + fmt(r.atual) + ' · precisa ' + meta + '</div>' + barra + '</div><span></span></div>';
   }
 
   verificarAcesso(carregar);

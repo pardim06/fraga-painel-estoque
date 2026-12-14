@@ -90,6 +90,7 @@
   <main class="content">
     <div class="page-head rise">
       <div>
+        <div class="crumbs">Ajuda <span>›</span> <b>Como Funciona</b></div>
         <h1>Como Funciona</h1>
         <div class="subtitle">Fraga Bike Shop · O que cada parte do sistema faz, o que ela evita e com que frequência roda</div>
       </div>
@@ -121,12 +122,12 @@
         <div class="info-card">
           <h3>Caixa-Preta do Estoque <span class="status-badge warn">Alerta, não corrige</span></h3>
           <p><b>O que faz:</b> a cada 5 min compara o saldo do Bling (depósito SITE/ML) com a checagem anterior e procura o motivo de cada mudança: pedido de venda explica saída; pedido cancelado (nosso cancelamento automático ou manual) ou nota fiscal de entrada explica entrada. Kits são abertos nos componentes, e cada pedido/nota só explica a quantidade dele uma vez.</p>
-          <p><b>O que previne:</b> entrada de estoque sem motivo (ajuste manual errado, transferência entre depósitos, pedido excluído) — é estoque que talvez não exista e vira furo na próxima venda. Fica 1 checagem procurando o motivo; se não achar, avisa no Telegram.</p>
+          <p><b>O que previne:</b> entrada de estoque sem motivo (ajuste manual errado, transferência entre depósitos, pedido excluído) — é estoque que talvez não exista e vira furo na próxima venda. Fica 1 checagem procurando o motivo; se não achar, avisa no Telegram. Quando o Bling informa, mostra também quem fez a alteração.</p>
         </div>
         <div class="info-card">
           <h3>Lista de Compras <span class="status-badge ok">Automático</span></h3>
-          <p>Sugere o que comprar de reposição, separando os produtos por importância (curva ABC) e velocidade de venda, pra priorizar o que realmente vai faltar primeiro.</p>
-          <p class="cadencia">Roda 1x por dia, antes do horário comercial.</p>
+          <p>Olha as vendas dos últimos 90 dias em todos os canais (kits são abertos nos componentes) e calcula quanto cada produto vende por semana. Primeiro manda <b>transferir</b> o que já existe em outro depósito; só o que falta vira <b>compra</b>. Cada sugestão tem uma nota de confiança (quantos pedidos diferentes sustentam a média) e vendas atípicas, como um único pedido grande, são marcadas pra não inflar a compra.</p>
+          <p class="cadencia">Roda 1x por dia, de manhã cedo. Enquanto roda, pausa o verificador por alguns minutos pra não disputar o acesso ao Bling.</p>
         </div>
         <div class="info-card">
           <h3>Cancelamento de Pedidos <span class="status-badge ok">Ativo (modo real)</span></h3>
@@ -167,12 +168,17 @@
       <div class="info-cards">
         <div class="info-card">
           <h3>Painel Comercial <span class="status-badge ok">Automático</span></h3>
-          <p>Consolida faturamento e pedidos confirmados de Mercado Livre, Nuvemshop e Shopee num só lugar — só conta venda de verdade (paga/confirmada), nunca pedido ainda em aberto.</p>
+          <p>Consolida faturamento, pedidos, ticket médio, ritmo do mês e participação de cada canal (Mercado Livre, Nuvemshop, Shopee e TikTok Shop). Cancelados nunca contam. Pedido "em aberto" conta no ML, Shopee e TikTok (lá ele já chega pago); no site (Nuvemshop) só conta depois de pago.</p>
           <p class="cadencia">Atualiza junto com o verificador de estoque.</p>
         </div>
         <div class="info-card">
+          <h3>Shopee <span class="status-badge warn">Só vendas, estoque pendente</span></h3>
+          <p>As vendas da Shopee já entram no faturamento e na lista de compras. A correção automática de estoque (igual ML e site) ainda depende de a Shopee liberar a API de atualização de estoque pro nosso app.</p>
+          <p class="cadencia">Vendas atualizam junto com o Painel Comercial.</p>
+        </div>
+        <div class="info-card">
           <h3>Produtos do Mês <span class="status-badge ok">Automático</span></h3>
-          <p>Ranking dos produtos mais vendidos no mês, somando os mesmos três canais.</p>
+          <p>Ranking dos produtos mais vendidos no mês, somando os mesmos canais do Painel Comercial.</p>
           <p class="cadencia">Roda 1x por dia.</p>
         </div>
         <div class="info-card">

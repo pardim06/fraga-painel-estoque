@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="assets/estilo.css?v=202612142000">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/supabase-auth.js"></script>
+<script src="assets/ui-v3.js?v=202612142000"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -90,148 +91,178 @@
   <main class="content">
     <div class="page-head rise">
       <div>
+        <div class="crumbs">Mercado Livre <span>›</span> <b>Perguntas</b></div>
         <h1>Perguntas em aberto</h1>
-        <div class="subtitle">Fraga Bike Shop · Mercado Livre</div>
+        <div class="subtitle" id="sub-atualizado">Perguntas de compradores sem resposta no Mercado Livre</div>
       </div>
-      <div class="badge-live" id="badgeLive"><span class="dot"></span> Confere a cada 5min</div>
+      <div class="acoes">
+        <div class="badge-live" id="badgeLive"><span class="dot"></span> Ao vivo · a cada 5 min</div>
+      </div>
     </div>
 
     <div id="conteudo"></div>
 
-    <footer>Painel interno · perguntas sem resposta há mais de 1h aparecem destacadas</footer>
+    <footer>Pergunta sem resposta há mais de 1 hora fica marcada como atrasada (o Mercado Livre pesa o tempo de resposta na conversão). Fora do horário comercial a IA responde sozinha; no horário, ela sugere a resposta e manda pro Telegram pra aprovação.</footer>
   </main>
 </div>
 
 <script>
-  async function carregar() {
-    renderCarregando();
+  const { esc, num, haQuanto } = UI;
+  let RESP = [];
+  const EST = { aba: 'todas', busca: '', limite: 30 };
 
+  async function carregar() {
+    document.getElementById('conteudo').innerHTML = '<div class="loading-state">Carregando…</div>';
+    let dados = null, respostas = null;
     try {
-      const [dados, respostas] = await Promise.all([
+      [dados, respostas] = await Promise.all([
         buscarDados('perguntas-ml.json'),
         buscarDados('historico-respostas-ia.json'),
       ]);
-      if (!dados) throw new Error('sem dados');
-      renderPainel(dados);
-      renderRespostas(respostas || {});
-    } catch (err) {
-      renderErro('Não foi possível carregar os dados. Só existem depois da primeira execução do workflow "Verificar perguntas em aberto no Mercado Livre".', err.message);
+    } catch {}
+    if (!dados) {
+      document.getElementById('conteudo').innerHTML = '<div class="error-state">Ainda sem dados. Aparecem depois da primeira execução do verificador de perguntas do Mercado Livre.</div>';
+      return;
     }
+    RESP = Object.values(respostas || {}).sort((a, b) => new Date(b.geradoEm) - new Date(a.geradoEm));
+    render(dados);
   }
 
-  function renderCarregando() {
-    document.getElementById('conteudo').innerHTML = '<div class="loading-state">Carregando…</div>';
+  function espera(min) {
+    if (min < 60) return min + ' min';
+    const h = Math.floor(min / 60), m = min % 60;
+    if (h >= 24) return Math.floor(h / 24) + 'd ' + (h % 24) + 'h';
+    return h + 'h' + (m ? ' ' + m + 'min' : '');
   }
 
-  function renderErro(msg, detalhe) {
-    document.getElementById('conteudo').innerHTML =
-      '<div class="error-state">' + escapeHtml(msg) + (detalhe ? '<span class="detail">' + escapeHtml(detalhe) + '</span>' : '') + '</div>';
-  }
+  function render(dados) {
+    const lista = dados.perguntas || [];
+    const atrasadas = dados.atrasadas ?? lista.filter((p) => p.atrasada).length;
+    const noPrazo = Math.max(0, lista.length - atrasadas);
+    const auto = RESP.filter((r) => r.status === 'auto_respondida').length;
+    const aguardando = RESP.filter((r) => r.status !== 'auto_respondida').length;
 
-  function escapeHtml(texto) {
-    const div = document.createElement('div');
-    div.textContent = texto ?? '';
-    return div.innerHTML;
-  }
-
-  function formatarData(iso) {
-    if (!iso) return '—';
-    const d = new Date(iso);
-    return d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-  }
-
-  function formatarEspera(min) {
-    if (min < 60) return min + 'min';
-    const h = Math.floor(min / 60);
-    const m = min % 60;
-    return h + 'h' + (m > 0 ? m + 'min' : '');
-  }
-
-  function renderPainel(dados) {
-    const { atualizadoEm, total, atrasadas, perguntas } = dados;
-    const lista = perguntas || [];
-
-    const badge = document.getElementById('badgeLive');
-    if ((atrasadas ?? 0) > 0) {
-      badge.classList.add('alert');
-      badge.querySelector('.dot').classList.add('alert');
+    document.getElementById('sub-atualizado').textContent = 'Perguntas de compradores sem resposta no Mercado Livre · verificado ' + haQuanto(dados.atualizadoEm);
+    if (atrasadas > 0) {
+      const b = document.getElementById('badgeLive');
+      b.classList.add('alert'); b.querySelector('.dot').classList.add('alert');
     }
 
-    const dentroDoPrazo = (total ?? lista.length) - (atrasadas ?? 0);
+    // ---- topo
+    const tot = lista.length || 1;
+    let html = '<div class="bento rise">';
+    html += '<div class="card card-heroi span-5' + (lista.length ? '' : ' bom') + '">' +
+      '<div class="card-titulo"><span class="ponto" style="background:' + (atrasadas ? 'var(--alert)' : lista.length ? 'var(--warn)' : 'var(--ok)') + '"></span>Sem resposta agora</div>' +
+      '<div class="numero-heroi">' + lista.length + '</div>' +
+      '<div style="color:var(--ink-dim); font-size:13px;">' + (lista.length === 0 ? 'nenhum comprador esperando resposta'
+        : atrasadas ? atrasadas + (atrasadas === 1 ? ' pergunta passou' : ' perguntas passaram') + ' de 1 hora esperando'
+        : 'todas dentro da primeira hora') + '</div>' +
+      (lista.length ? '<div class="segmentos"><span style="width:' + atrasadas / tot * 100 + '%; background:var(--alert)"></span><span style="width:' + noPrazo / tot * 100 + '%; background:var(--ok)"></span></div>' +
+        '<div class="legenda"><span><i style="background:var(--alert)"></i>Atrasadas (&gt;1h)<b>' + atrasadas + '</b></span><span><i style="background:var(--ok)"></i>Dentro do prazo<b>' + noPrazo + '</b></span></div>' : '') +
+      '</div>';
 
-    let html = '';
+    const maisAntiga = lista.reduce((m, p) => Math.max(m, p.minutosAberta || 0), 0);
+    html += '<div class="span-7" style="display:grid; grid-template-columns:repeat(3,1fr); gap:12px;">';
+    html += '<div class="card metrica"><div class="card-titulo">Mais antiga</div><div class="valor ' + (maisAntiga > 60 ? 'alert' : '') + '">' + (lista.length ? espera(maisAntiga) : '—') + '</div>' +
+      '<div class="card-rodape" style="margin-top:10px">tempo da pergunta mais velha na fila</div></div>';
+    html += '<div class="card metrica"><div class="card-titulo">Respondidas pela IA</div><div class="valor ok">' + num(auto) + '</div>' +
+      '<div class="card-rodape" style="margin-top:10px">sozinha, fora do horário · 30 dias</div></div>';
+    html += '<div class="card metrica"><div class="card-titulo">Sugestões enviadas</div><div class="valor">' + num(aguardando) + '</div>' +
+      '<div class="card-rodape" style="margin-top:10px">mandadas pro Telegram pra aprovar · 30 dias</div></div>';
+    html += '</div></div>';
 
-    const ICONE_PERGUNTA = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M3 4h14v9H8l-3.5 3V13H3V4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 8h6M7 10.5h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
-    const ICONE_RELOGIO = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><path d="M10 6.2V10l3 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    const ICONE_OK = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 10.2l2.3 2.3 4.2-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-
-    html += '<div class="kpi-grid rise">';
-    html += '  <div class="kpi-card' + (lista.length === 0 ? ' ok' : '') + '"><div class="icon-wrap">' + ICONE_PERGUNTA + '</div><div class="lbl">Sem resposta agora</div><div class="val">' + lista.length + '</div></div>';
-    html += '  <div class="kpi-card' + (atrasadas > 0 ? ' alert' : ' ok') + '"><div class="icon-wrap">' + ICONE_RELOGIO + '</div><div class="lbl">Atrasadas (&gt;1h)</div><div class="val">' + (atrasadas ?? 0) + '</div></div>';
-    html += '  <div class="kpi-card ok"><div class="icon-wrap">' + ICONE_OK + '</div><div class="lbl">Dentro do prazo</div><div class="val">' + Math.max(0, dentroDoPrazo) + '</div></div>';
-    html += '</div>';
-
-    html += '<div class="section-header rise" style="animation-delay:.06s; margin-top:24px;">';
-    html += '  <div class="section-title">Perguntas sem resposta <span class="count-chip' + (atrasadas > 0 ? ' alert' : '') + '">' + lista.length + '</span></div>';
-    html += '</div>';
-
-    if (lista.length > 0) {
-      html += '<div class="table-scroll rise" style="animation-delay:.06s"><table><thead><tr>' +
-        '<th>Produto</th><th>Pergunta</th><th class="num">Aberta há</th>' +
-        '</tr></thead><tbody>';
+    // ---- fila agora
+    html += '<div class="card card-tabela rise" style="animation-delay:.04s"><div class="cab-card" style="padding:16px 20px 6px"><div class="section-title">Na fila agora</div></div>';
+    if (lista.length) {
+      html += '<div class="table-scroll"><table><thead><tr><th>Pergunta</th><th>Anúncio</th><th class="num">Esperando</th></tr></thead><tbody>';
       lista.forEach((p) => {
-        const linkAbre = p.link ? '<a href="' + escapeHtml(p.link) + '" target="_blank" rel="noopener">' + escapeHtml(p.produto) + '</a>' : escapeHtml(p.produto);
-        html += '<tr>' +
-          '<td class="produto" style="max-width:220px" title="' + escapeHtml(p.produto) + '">' + linkAbre + '</td>' +
-          '<td class="produto" style="max-width:340px" title="' + escapeHtml(p.texto) + '">' + escapeHtml(p.texto) + '</td>' +
-          '<td class="num"><span class="time-badge' + (p.atrasada ? ' atrasada' : '') + '">' + formatarEspera(p.minutosAberta) + '</span></td>' +
-          '</tr>';
+        html += '<tr><td><div style="max-width:520px; white-space:normal; line-height:1.45">' + esc(p.texto) + '</div></td>' +
+          '<td><div style="max-width:300px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--ink-dim)" title="' + esc(p.produto) + '">' +
+          (p.link ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener">' + esc(p.produto) + '</a>' : esc(p.produto)) + '</div></td>' +
+          '<td class="num"><span class="pill ' + (p.atrasada ? 'alert' : '') + '">' + espera(p.minutosAberta || 0) + '</span></td></tr>';
       });
       html += '</tbody></table></div>';
     } else {
-      html += '<div class="empty-state rise" style="animation-delay:.06s">' +
-        '<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M6 10.5l2.5 2.5L14 7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-        'Nenhuma pergunta em aberto no momento</div>';
+      html += '<div class="tudo-certo" style="padding:18px 20px 22px"><span class="ic"><svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M4.5 10.5l3.5 3.5 7.5-8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Nenhuma pergunta esperando resposta.</div>';
     }
-
-    html += '<div class="updated-at rise" style="animation-delay:.1s; margin-top:16px; border-top:none; padding-top:0;">Última verificação: ' + formatarData(atualizadoEm) + '</div>';
-
-    document.getElementById('conteudo').innerHTML = html;
-  }
-
-  function renderRespostas(respostas) {
-    const todasOrdenadas = Object.values(respostas || {}).sort((a, b) => new Date(b.geradoEm) - new Date(a.geradoEm));
-    if (todasOrdenadas.length === 0) return;
-    const lista = todasOrdenadas.slice(0, 50);
-
-    let html = '<div class="section-header rise" style="animation-delay:.12s; margin-top:28px;">';
-    html += '  <div class="section-title">Histórico de respostas da IA <span class="count-chip">' + todasOrdenadas.length + '</span></div>';
     html += '</div>';
 
-    html += '<div class="table-scroll rise" style="animation-delay:.14s"><table><thead><tr>' +
-      '<th>Produto</th><th>Pergunta</th><th>Resposta</th><th>Status</th>' +
-      '</tr></thead><tbody>';
-
-    lista.forEach((r) => {
-      const auto = r.status === 'auto_respondida';
-      const linkAbre = r.link ? '<a href="' + escapeHtml(r.link) + '" target="_blank" rel="noopener">' + escapeHtml(r.produto) + '</a>' : escapeHtml(r.produto);
-      const badge = auto
-        ? '<span class="status-badge ok">Respondida automática</span>'
-        : '<span class="status-badge warn">Aguardando aprovação</span>';
-      html += '<tr>' +
-        '<td class="produto" style="max-width:200px" title="' + escapeHtml(r.produto) + '">' + linkAbre + '</td>' +
-        '<td class="produto" style="max-width:260px" title="' + escapeHtml(r.pergunta) + '">' + escapeHtml(r.pergunta) + '</td>' +
-        '<td class="produto" style="max-width:340px" title="' + escapeHtml(r.resposta) + '">' + escapeHtml(r.resposta) + '</td>' +
-        '<td>' + badge + '</td>' +
-        '</tr>';
-    });
-
-    html += '</tbody></table></div>';
-    if (todasOrdenadas.length > lista.length) {
-      html += '<div class="updated-at" style="margin-top:10px; border-top:none; padding-top:0;">Mostrando as ' + lista.length + ' mais recentes de ' + todasOrdenadas.length + ' (últimos 30 dias)</div>';
+    // ---- respostas da IA (14 dias) + histórico
+    if (RESP.length) {
+      html += '<div class="card rise" style="animation-delay:.07s; margin-top:14px"><div class="cab-card"><div><div class="section-title">Respostas da IA por dia</div>' +
+        '<div class="card-rodape" style="margin-top:2px">Últimos 14 dias · automáticas + sugestões</div></div></div>' +
+        '<div class="grafico-linha" id="graf-ia"></div></div>';
+      html += '<div class="card card-tabela rise" style="animation-delay:.1s; margin-top:14px">' +
+        '<div class="toolbar"><div class="abas" id="abas">' +
+          aba('todas', 'Todas', RESP.length) + aba('auto', 'Automáticas', auto) + aba('sugestao', 'Sugestões', aguardando) +
+        '</div><input class="busca" id="busca" placeholder="Buscar pergunta, resposta ou produto" value="' + esc(EST.busca) + '"></div>' +
+        '<div id="tabela"></div></div>';
     }
 
-    document.getElementById('conteudo').insertAdjacentHTML('beforeend', html);
+    document.getElementById('conteudo').innerHTML = html;
+    if (!RESP.length) return;
+
+    graficoIA();
+    document.getElementById('abas').addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      EST.aba = b.dataset.aba; EST.limite = 30;
+      document.querySelectorAll('#abas button').forEach((x) => x.classList.toggle('on', x === b));
+      renderTabela();
+    });
+    document.getElementById('busca').addEventListener('input', (e) => { EST.busca = e.target.value; EST.limite = 30; renderTabela(); });
+    renderTabela();
+  }
+
+  function graficoIA() {
+    const dias = [];
+    const hoje = new Date();
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(hoje); d.setDate(d.getDate() - i);
+      dias.push(d.toLocaleDateString('sv-SE'));
+    }
+    const cont = {};
+    RESP.forEach((r) => {
+      const k = new Date(r.geradoEm).toLocaleDateString('sv-SE');
+      cont[k] = cont[k] || { a: 0, s: 0 };
+      cont[k][r.status === 'auto_respondida' ? 'a' : 's']++;
+    });
+    UI.graficoBarrasDia(document.getElementById('graf-ia'), {
+      nomeAtual: 'Respostas', unidade: 'resp.',
+      barras: dias.map((k) => {
+        const c = cont[k] || { a: 0, s: 0 };
+        const [, m, d] = k.split('-');
+        return { rotulo: d, valor: c.a + c.s, tt: d + '/' + m + ' · ' + c.a + ' automática(s), ' + c.s + ' sugestão(ões)' };
+      }),
+    });
+  }
+
+  function aba(id, rot, n) {
+    return '<button data-aba="' + id + '" class="' + (EST.aba === id ? 'on' : '') + '">' + rot + ' <span class="n">' + n + '</span></button>';
+  }
+
+  function renderTabela() {
+    const q = EST.busca.trim().toLowerCase();
+    const lista = RESP.filter((r) =>
+      (EST.aba === 'todas' || (EST.aba === 'auto') === (r.status === 'auto_respondida')) &&
+      (!q || [r.pergunta, r.resposta, r.produto].some((t) => String(t || '').toLowerCase().includes(q))));
+    const alvo = document.getElementById('tabela');
+    if (!lista.length) { alvo.innerHTML = '<div class="empty-mini" style="padding:22px 20px">Nada encontrado.</div>'; return; }
+    let h = '<div class="table-scroll"><table><thead><tr><th>Pergunta e resposta</th><th>Anúncio</th><th>Tipo</th><th>Quando</th></tr></thead><tbody>';
+    lista.slice(0, EST.limite).forEach((r) => {
+      const auto = r.status === 'auto_respondida';
+      h += '<tr><td><div style="max-width:560px; white-space:normal; line-height:1.45">' +
+        '<div style="font-weight:600">' + esc(r.pergunta) + '</div>' +
+        '<div style="color:var(--ink-dim); margin-top:4px">' + esc(r.resposta) + '</div></div></td>' +
+        '<td><div style="max-width:240px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--ink-dim)" title="' + esc(r.produto) + '">' +
+        (r.link ? '<a href="' + esc(r.link) + '" target="_blank" rel="noopener">' + esc(r.produto) + '</a>' : esc(r.produto)) + '</div></td>' +
+        '<td>' + (auto ? '<span class="pill ok">Automática</span>' : '<span class="pill" style="color:var(--warn)">Sugestão</span>') + '</td>' +
+        '<td style="color:var(--ink-dim); white-space:nowrap" title="' + new Date(r.geradoEm).toLocaleString('pt-BR') + '">' + haQuanto(r.geradoEm) + '</td></tr>';
+    });
+    h += '</tbody></table></div>';
+    if (lista.length > EST.limite) h += '<button class="ver-mais" id="ver-mais">Ver mais ' + Math.min(30, lista.length - EST.limite) + ' de ' + (lista.length - EST.limite) + ' restantes</button>';
+    alvo.innerHTML = h;
+    const vm = document.getElementById('ver-mais');
+    if (vm) vm.addEventListener('click', () => { EST.limite += 30; renderTabela(); });
   }
 
   verificarAcesso(carregar);

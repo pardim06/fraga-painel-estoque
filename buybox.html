@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="assets/estilo.css?v=202612142000">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/supabase-auth.js"></script>
+<script src="assets/ui-v3.js?v=202612142000"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -90,101 +91,116 @@
   <main class="content">
     <div class="page-head rise">
       <div>
+        <div class="crumbs">Mercado Livre <span>›</span> <b>Buy Box</b></div>
         <h1>Buy Box</h1>
-        <div class="subtitle">Fraga Bike Shop · Anúncios de catálogo no Mercado Livre</div>
+        <div class="subtitle" id="sub-atualizado">Anúncios de catálogo: quem aparece em destaque pro comprador</div>
       </div>
-      <div class="badge-live"><span class="dot"></span> Atualiza 1x/dia</div>
+      <div class="acoes">
+        <div class="badge-live"><span class="dot"></span> Atualiza 1x por dia</div>
+      </div>
     </div>
 
     <div id="conteudo"></div>
 
-    <footer>Painel interno · "catálogo" é a página de produto que vários vendedores disputam, só o primeiro da lista (ordenado pelo próprio algoritmo do ML) aparece em destaque pro comprador. Desde dez/2026 o Mercado Livre bloqueou o acesso ao nome/loja de quem está ganhando, só o preço fica disponível.</footer>
+    <footer>"Catálogo" é a página de produto que vários vendedores disputam: só o primeiro (escolhido pelo algoritmo do ML, que pesa preço, frete e reputação) aparece em destaque. Desde dez/2026 o Mercado Livre não mostra mais quem está ganhando, só o preço do vencedor. Perder o destaque avisa no Telegram.</footer>
   </main>
 </div>
 
 <script>
-  function escapeHtml(texto) {
-    const div = document.createElement('div');
-    div.textContent = texto ?? '';
-    return div.innerHTML;
-  }
-
-  function formatarData(iso) {
-    if (!iso) return '—';
-    const d = new Date(iso);
-    return d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-  }
-
-  function formatarPreco(v) {
-    if (v === null || v === undefined) return '—';
-    return 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  }
+  const { esc, num, moeda, haQuanto } = UI;
+  let DADOS = null;
+  const EST = { aba: 'perdendo', busca: '' };
 
   async function carregar() {
     document.getElementById('conteudo').innerHTML = '<div class="loading-state">Carregando…</div>';
-    try {
-      const dados = await buscarDados('buybox-ml.json');
-      if (!dados) throw new Error('sem dados');
-      render(dados);
-    } catch (err) {
-      document.getElementById('conteudo').innerHTML =
-        '<div class="error-state">Não foi possível carregar os dados. O arquivo buybox-ml.json só existe depois da primeira execução do workflow "Buy Box ML".' +
-        '<span class="detail">' + escapeHtml(err.message) + '</span></div>';
+    try { DADOS = await buscarDados('buybox-ml.json'); } catch {}
+    if (!DADOS) {
+      document.getElementById('conteudo').innerHTML = '<div class="error-state">Ainda sem dados. Aparecem depois da primeira execução diária do Buy Box ML.</div>';
+      return;
     }
+    render();
   }
 
-  function render(dados) {
-    const { atualizadoEm, totalCatalogo, totalPerdendo, itens } = dados;
-    const lista = (itens || []).slice().sort((a, b) => (a.ganhando === b.ganhando ? 0 : a.ganhando ? 1 : -1));
+  const situacao = (i) => i.ganhando === true ? 'ganhando' : i.ganhando === false ? 'perdendo' : 'nv';
+  const diff = (i) => i.ganhando === false && i.precoVencedor != null && i.preco ? i.preco - i.precoVencedor : null;
 
-    let html = '';
+  function render() {
+    const itens = DADOS.itens || [];
+    const g = itens.filter((i) => situacao(i) === 'ganhando').length;
+    const p = itens.filter((i) => situacao(i) === 'perdendo').length;
+    const nv = itens.length - g - p;
+    const pct = itens.length ? g / itens.length * 100 : 0;
+    const difs = itens.map(diff).filter((d) => d !== null && d > 0);
+    const difPct = itens.filter((i) => diff(i) > 0).map((i) => diff(i) / i.preco * 100);
+    const mediaPct = difPct.length ? difPct.reduce((s, x) => s + x, 0) / difPct.length : null;
+    const pertinho = itens.filter((i) => diff(i) !== null && diff(i) / i.preco <= 0.03).length;
+    document.getElementById('sub-atualizado').textContent = 'Anúncios de catálogo: quem aparece em destaque pro comprador · verificado ' + haQuanto(DADOS.atualizadoEm);
+    if (!p && EST.aba === 'perdendo') EST.aba = 'todos';
 
-    const ICONE_ALVO = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="3.6" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="0.9" fill="currentColor"/></svg>';
-    const ICONE_CATALOGO = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M5.5 7h9l1 10.5a1 1 0 01-1 1.1H5.5a1 1 0 01-1-1.1L5.5 7z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 7V5.5a2.5 2.5 0 015 0V7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+    const tot = itens.length || 1;
+    let html = '<div class="bento rise">';
+    html += '<div class="card card-heroi span-5' + (p ? '' : ' bom') + '">' +
+      '<div class="card-titulo"><span class="ponto" style="background:' + (p ? 'var(--alert)' : 'var(--ok)') + '"></span>Ganhando o destaque</div>' +
+      '<div class="numero-heroi">' + g + '<small style="font-size:.42em; color:var(--ink-faint); font-weight:500; margin-left:8px">de ' + itens.length + '</small></div>' +
+      '<div style="color:var(--ink-dim); font-size:13px;">' + num(pct, 0) + '% dos anúncios de catálogo aparecem em primeiro</div>' +
+      '<div class="segmentos"><span style="width:' + g / tot * 100 + '%; background:var(--ok)"></span><span style="width:' + p / tot * 100 + '%; background:var(--alert)"></span><span style="width:' + nv / tot * 100 + '%; background:var(--ink-faint)"></span></div>' +
+      '<div class="legenda"><span><i style="background:var(--ok)"></i>Ganhando<b>' + g + '</b></span><span><i style="background:var(--alert)"></i>Perdendo<b>' + p + '</b></span>' +
+        (nv ? '<span><i style="background:var(--ink-faint)"></i>Não verificado<b>' + nv + '</b></span>' : '') + '</div></div>';
 
-    html += '<div class="kpi-grid rise">';
-    html += '  <div class="kpi-card' + (totalPerdendo > 0 ? ' alert' : ' ok') + '"><div class="icon-wrap">' + ICONE_ALVO + '</div>' +
-      '<div class="lbl">Perdendo o buy box</div><div class="val">' + totalPerdendo + '</div></div>';
-    html += '  <div class="kpi-card"><div class="icon-wrap">' + ICONE_CATALOGO + '</div>' +
-      '<div class="lbl">Total em catálogo</div><div class="val">' + totalCatalogo + '</div></div>';
-    html += '</div>';
+    html += '<div class="span-7" style="display:grid; grid-template-columns:repeat(3,1fr); gap:12px;">';
+    html += '<div class="card metrica"><div class="card-titulo">Perdendo</div><div class="valor ' + (p ? 'alert' : 'ok') + '">' + p + '</div>' +
+      '<div class="card-rodape" style="margin-top:10px">outro vendedor aparece no seu lugar</div></div>';
+    html += '<div class="card metrica"><div class="card-titulo">Preço acima, em média</div><div class="valor">' + (mediaPct === null ? '—' : num(mediaPct, 1) + '%') + '</div>' +
+      '<div class="card-rodape" style="margin-top:10px">' + (difs.length ? 'nos que perdem por preço' : 'nenhum perdendo por preço') + '</div></div>';
+    html += '<div class="card metrica"><div class="card-titulo">Pertinho de ganhar</div><div class="valor ' + (pertinho ? 'ok' : '') + '">' + pertinho + '</div>' +
+      '<div class="card-rodape" style="margin-top:10px">até 3% acima do vencedor</div></div>';
+    html += '</div></div>';
 
-    html += '<div class="section-header rise" style="animation-delay:.06s; margin-top:20px;"><div class="section-title">Anúncios de catálogo <span class="count-chip' + (totalPerdendo > 0 ? ' alert' : '') + '">' + lista.length + '</span></div></div>';
-
-    if (lista.length > 0) {
-      html += '<div class="table-scroll rise" style="animation-delay:.08s"><table><thead><tr>' +
-        '<th>Anúncio</th><th>Seu preço</th><th>Preço do vencedor</th><th>Situação</th>' +
-        '</tr></thead><tbody>';
-
-      lista.forEach((item) => {
-        const linkAbre = item.link
-          ? '<a href="' + escapeHtml(item.link) + '" target="_blank" rel="noopener">' + escapeHtml(item.titulo) + '</a>'
-          : escapeHtml(item.titulo);
-        const statusTexto = item.statusDetalhado || (item.ganhando === true ? 'Ganhando' : item.ganhando === false ? 'Perdendo' : 'Não verificado');
-        const badge = item.ganhando === true
-          ? '<span class="status-badge ok">' + escapeHtml(statusTexto) + '</span>'
-          : item.ganhando === false
-          ? '<span class="status-badge alert">' + escapeHtml(statusTexto) + '</span>'
-          : '<span class="status-badge neutral">' + escapeHtml(statusTexto) + '</span>';
-
-        html += '<tr>' +
-          '<td class="produto" style="max-width:280px" title="' + escapeHtml(item.titulo) + '">' + linkAbre + '</td>' +
-          '<td>' + formatarPreco(item.preco) + '</td>' +
-          '<td>' + (item.ganhando === false ? formatarPreco(item.precoVencedor) : '<span style="color:var(--ink-faint);">—</span>') + '</td>' +
-          '<td>' + badge + '</td>' +
-          '</tr>';
-      });
-
-      html += '</tbody></table></div>';
-    } else {
-      html += '<div class="empty-state rise" style="animation-delay:.08s">' +
-        '<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M6 10.5l2.5 2.5L14 7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-        'Nenhum anúncio de catálogo encontrado</div>';
-    }
-
-    html += '<div class="updated-at rise" style="animation-delay:.1s; margin-top:16px; border-top:none; padding-top:0;">Última verificação: ' + formatarData(atualizadoEm) + '</div>';
+    html += '<div class="card card-tabela rise" style="animation-delay:.05s">' +
+      '<div class="toolbar"><div class="abas" id="abas">' +
+        aba('perdendo', 'Perdendo', p) + aba('ganhando', 'Ganhando', g) + (nv ? aba('nv', 'Não verificado', nv) : '') + aba('todos', 'Todos', itens.length) +
+      '</div><input class="busca" id="busca" placeholder="Buscar anúncio" value="' + esc(EST.busca) + '"></div>' +
+      '<div id="tabela"></div></div>';
 
     document.getElementById('conteudo').innerHTML = html;
+    document.getElementById('abas').addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      EST.aba = b.dataset.aba;
+      document.querySelectorAll('#abas button').forEach((x) => x.classList.toggle('on', x === b));
+      renderTabela();
+    });
+    document.getElementById('busca').addEventListener('input', (e) => { EST.busca = e.target.value; renderTabela(); });
+    renderTabela();
+  }
+
+  function aba(id, rot, n) {
+    return '<button data-aba="' + id + '" class="' + (EST.aba === id ? 'on' : '') + '">' + rot + ' <span class="n">' + n + '</span></button>';
+  }
+
+  function renderTabela() {
+    const q = EST.busca.trim().toLowerCase();
+    const ordem = { perdendo: 0, nv: 1, ganhando: 2 };
+    const lista = (DADOS.itens || []).filter((i) =>
+      (EST.aba === 'todos' || situacao(i) === EST.aba) &&
+      (!q || String(i.titulo || '').toLowerCase().includes(q) || String(i.itemId || '').toLowerCase().includes(q)))
+      .sort((a, b) => ordem[situacao(a)] - ordem[situacao(b)] || (diff(a) ?? 0) / (a.preco || 1) - (diff(b) ?? 0) / (b.preco || 1));
+    const alvo = document.getElementById('tabela');
+    if (!lista.length) { alvo.innerHTML = '<div class="tudo-certo" style="padding:22px 20px"><span class="ic"><svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M4.5 10.5l3.5 3.5 7.5-8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Nenhum anúncio aqui.</div>'; return; }
+    let h = '<div class="table-scroll"><table><thead><tr><th>Anúncio</th><th class="num">Seu preço</th><th class="num">Vencedor</th><th class="num">Diferença</th><th>Situação</th></tr></thead><tbody>';
+    for (const i of lista) {
+      const s = situacao(i), d = diff(i);
+      const texto = i.statusDetalhado || (s === 'ganhando' ? 'Ganhando' : s === 'perdendo' ? 'Perdendo' : 'Não verificado');
+      h += '<tr><td><div style="max-width:420px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis" title="' + esc(i.titulo) + '">' +
+        (i.link ? '<a href="' + esc(i.link) + '" target="_blank" rel="noopener">' + esc(i.titulo) + '</a>' : esc(i.titulo)) + '</div>' +
+        '<div class="mono" style="font-size:11px; color:var(--ink-faint)">' + esc(i.itemId || '') + '</div></td>' +
+        '<td class="num">' + (i.preco != null ? moeda(i.preco, 2) : '—') + '</td>' +
+        '<td class="num">' + (s === 'perdendo' && i.precoVencedor != null ? moeda(i.precoVencedor, 2) : '<span style="color:var(--ink-faint)">—</span>') + '</td>' +
+        '<td class="num">' + (d === null ? '<span style="color:var(--ink-faint)">—</span>'
+          : d > 0 ? '<span class="delta-neg">+' + moeda(d, 2) + '</span><div style="font-size:11px; color:var(--ink-faint)">' + num(d / i.preco * 100, 1) + '% acima</div>'
+          : '<span style="color:var(--ink-dim)">não é preço</span><div style="font-size:11px; color:var(--ink-faint)">frete, prazo ou reputação</div>') + '</td>' +
+        '<td><span class="pill ' + (s === 'ganhando' ? 'ok' : s === 'perdendo' ? 'alert' : '') + '">' + esc(texto) + '</span></td></tr>';
+    }
+    alvo.innerHTML = h + '</tbody></table></div>';
   }
 
   verificarAcesso(carregar);

@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="assets/estilo.css?v=202612142000">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/supabase-auth.js"></script>
+<script src="assets/ui-v3.js?v=202612142000"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -90,94 +91,125 @@
   <main class="content">
     <div class="page-head rise">
       <div>
+        <div class="crumbs">Estoque <span>›</span> <b>Furos de Estoque</b></div>
         <h1>Furos de Estoque</h1>
-        <div class="subtitle">Fraga Bike Shop · Produtos que já venderam sem estoque de verdade no Bling</div>
+        <div class="subtitle" id="sub-atualizado">Produtos com saldo negativo no depósito do site</div>
       </div>
-      <div class="badge-live"><span class="dot"></span> Atualiza a cada 5min</div>
+      <div class="acoes">
+        <div class="badge-live"><span class="dot"></span> Ao vivo · a cada 5 min</div>
+      </div>
     </div>
 
     <div id="conteudo"></div>
 
-    <footer>Painel interno · Esse painel não corrige nada automaticamente — é só um alerta pra você verificar o estoque físico e ajustar direto no Bling. A correção automática do que aparece pro cliente (Mercado Livre, Nuvemshop) já acontece em outro lugar; aqui é sobre o saldo real do Bling ficar negativo, o que já é uma venda sem produto.</footer>
+    <footer>Saldo negativo no Bling = já saiu mais do que existia (venda sem produto). Este painel não corrige nada sozinho: se o produto está em outro depósito, transfira pro "1 - SITE / MERCADO LIVRE"; se não está, confira o físico e acerte o saldo no Bling. Os anunciados avisam no Telegram.</footer>
   </main>
 </div>
 
 <script>
-  function escapeHtml(texto) {
-    const div = document.createElement('div');
-    div.textContent = texto ?? '';
-    return div.innerHTML;
-  }
-
-  function formatarData(iso) {
-    if (!iso) return '—';
-    const d = new Date(iso);
-    return d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-  }
+  const { esc, num, haQuanto } = UI;
+  let DADOS = null;
+  const EST = { aba: 'anunciados', busca: '' };
 
   async function carregar() {
     document.getElementById('conteudo').innerHTML = '<div class="loading-state">Carregando…</div>';
-    try {
-      const dados = await buscarDados('furo-estoque.json');
-      if (!dados) throw new Error('sem dados');
-      render(dados);
-    } catch (err) {
-      document.getElementById('conteudo').innerHTML =
-        '<div class="error-state">Não foi possível carregar os dados. O arquivo furo-estoque.json só existe depois da primeira execução do workflow "Verificar estoque Bling x Mercado Livre".' +
-        '<span class="detail">' + escapeHtml(err.message) + '</span></div>';
+    try { DADOS = await buscarDados('furo-estoque.json'); } catch {}
+    if (!DADOS) {
+      document.getElementById('conteudo').innerHTML = '<div class="error-state">Ainda sem dados. Aparecem depois da próxima execução do verificador de estoque.</div>';
+      return;
     }
+    render();
   }
 
-  function render(dados) {
-    const { atualizadoEm, total, novos, resolvidos, itens } = dados;
-    const lista = itens || [];
+  const tipo = (i) => i.anunciado === false ? 'nao' : i.outrosDepositos > 0 ? 'transferir' : 'fisico';
 
-    let html = '';
+  function render() {
+    const { atualizadoEm, novos = 0, resolvidos = 0 } = DADOS;
+    const itens = DADOS.itens || [];
+    const anunc = itens.filter((i) => i.anunciado !== false);
+    const transf = anunc.filter((i) => tipo(i) === 'transferir');
+    const fisico = anunc.filter((i) => tipo(i) === 'fisico');
+    const nao = itens.filter((i) => i.anunciado === false);
+    const unidades = itens.reduce((s, i) => s + Math.abs(Math.min(0, i.saldo)), 0);
 
-    const ICONE_ALERTA = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M10 3.5l7.5 13h-15L10 3.5z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 8.5v4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="10" cy="15" r="0.9" fill="currentColor"/></svg>';
-    const ICONE_NOVO = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M10 16V4M4 10l6-6 6 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    const ICONE_RESOLVIDO = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 10.2l2.3 2.3L13.8 7.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    document.getElementById('sub-atualizado').textContent = 'Saldo negativo no depósito do site · atualizado ' + haQuanto(atualizadoEm);
 
-    html += '<div class="kpi-grid rise">';
-    html += '  <div class="kpi-card' + (total > 0 ? ' alert' : ' ok') + '"><div class="icon-wrap">' + ICONE_ALERTA + '</div>' +
-      '<div class="lbl">Furos ativos agora</div><div class="val">' + total + '</div></div>';
-    html += '  <div class="kpi-card' + (novos > 0 ? ' alert' : '') + '"><div class="icon-wrap">' + ICONE_NOVO + '</div>' +
-      '<div class="lbl">Novos desde a última checagem</div><div class="val">' + novos + '</div></div>';
-    html += '  <div class="kpi-card' + (resolvidos > 0 ? ' ok' : '') + '"><div class="icon-wrap">' + ICONE_RESOLVIDO + '</div>' +
-      '<div class="lbl">Resolvidos recentemente</div><div class="val">' + resolvidos + '</div></div>';
-    html += '</div>';
+    const total = itens.length || 1;
+    let html = '<div class="bento rise">';
+    html += '<div class="card card-heroi span-5' + (anunc.length ? '' : ' bom') + '">' +
+      '<div class="card-titulo"><span class="ponto" style="background:' + (anunc.length ? 'var(--alert)' : 'var(--ok)') + '"></span>Furos em produtos anunciados</div>' +
+      '<div class="numero-heroi">' + anunc.length + '</div>' +
+      '<div style="color:var(--ink-dim); font-size:13px;">' + (anunc.length ? 'podem virar venda sem produto a qualquer momento' : 'nenhum produto anunciado com saldo negativo') + '</div>' +
+      '<div class="segmentos">' +
+        '<span style="width:' + transf.length / total * 100 + '%; background:var(--warn)"></span>' +
+        '<span style="width:' + fisico.length / total * 100 + '%; background:var(--alert)"></span>' +
+        '<span style="width:' + nao.length / total * 100 + '%; background:var(--ink-faint)"></span></div>' +
+      '<div class="legenda"><span><i style="background:var(--warn)"></i>Dá pra transferir<b>' + transf.length + '</b></span>' +
+        '<span><i style="background:var(--alert)"></i>Conferir físico<b>' + fisico.length + '</b></span>' +
+        '<span><i style="background:var(--ink-faint)"></i>Não anunciados<b>' + nao.length + '</b></span></div></div>';
 
-    html += '<div class="section-header rise" style="animation-delay:.06s; margin-top:20px;"><div class="section-title">Produtos com saldo negativo <span class="count-chip' + (total > 0 ? ' alert' : '') + '">' + lista.length + '</span></div></div>';
+    html += '<div class="span-7" style="display:grid; grid-template-columns:repeat(3,1fr); gap:12px;">';
+    html += '<div class="card metrica"><div class="card-titulo">Novos</div><div class="valor ' + (novos ? 'alert' : '') + '">' + novos + '</div>' +
+      '<div class="card-rodape" style="margin-top:10px">desde a última checagem</div></div>';
+    html += '<div class="card metrica"><div class="card-titulo">Resolvidos</div><div class="valor ' + (resolvidos ? 'ok' : '') + '">' + resolvidos + '</div>' +
+      '<div class="card-rodape" style="margin-top:10px">voltaram a ficar positivos recentemente</div></div>';
+    html += '<div class="card metrica"><div class="card-titulo">Unidades faltando</div><div class="valor">' + num(unidades) + '</div>' +
+      '<div class="card-rodape" style="margin-top:10px">soma do negativo de todos os produtos</div></div>';
+    html += '</div></div>';
 
-    if (lista.length > 0) {
-      html += '<div class="table-scroll rise" style="animation-delay:.08s"><table><thead><tr>' +
-        '<th>Produto</th><th>SKU</th><th>Saldo no site/ML</th><th>Em outros depósitos</th><th>O que fazer</th><th>Negativo desde</th>' +
-        '</tr></thead><tbody>';
-
-      lista.forEach((item) => {
-        html += '<tr>' +
-          '<td class="produto" style="max-width:320px" title="' + escapeHtml(item.nome) + '">' + escapeHtml(item.nome || 'sem nome') + '</td>' +
-          '<td>' + escapeHtml(item.sku) + '</td>' +
-          '<td style="color:var(--alert); font-weight:600;">' + item.saldo + '</td>' +
-          '<td>' + (item.outrosDepositos ?? '—') + '</td>' +
-          '<td>' + (item.outrosDepositos > 0
-            ? '<span class="status-badge warn">Acertar/transferir</span>'
-            : '<span class="status-badge alert">Conferir físico</span>') +
-            (item.anunciado === false ? ' <span class="status-badge neutral">não anunciado</span>' : '') + '</td>' +
-          '<td>' + formatarData(item.desde) + '</td>' +
-          '</tr>';
-      });
-
-      html += '</tbody></table></div>';
-    } else {
-      html += '<div class="empty-state rise" style="animation-delay:.08s">' +
-        '<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M6 10.5l2.5 2.5L14 7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-        'Nenhum furo ativo agora — tudo em dia</div>';
-    }
-
-    html += '<div class="updated-at rise" style="animation-delay:.1s; margin-top:16px; border-top:none; padding-top:0;">Última verificação: ' + formatarData(atualizadoEm) + '</div>';
+    html += '<div class="card card-tabela rise" style="animation-delay:.05s">' +
+      '<div class="toolbar"><div class="abas" id="abas">' +
+        aba('anunciados', 'Anunciados', anunc.length) + aba('transferir', 'Transferir', transf.length) +
+        aba('fisico', 'Conferir físico', fisico.length) + aba('todos', 'Todos', itens.length) +
+      '</div><input class="busca" id="busca" placeholder="Buscar SKU ou produto" value="' + esc(EST.busca) + '"></div>' +
+      '<div id="tabela"></div></div>';
 
     document.getElementById('conteudo').innerHTML = html;
+    document.getElementById('abas').addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      EST.aba = b.dataset.aba;
+      document.querySelectorAll('#abas button').forEach((x) => x.classList.toggle('on', x === b));
+      renderTabela();
+    });
+    document.getElementById('busca').addEventListener('input', (e) => { EST.busca = e.target.value; renderTabela(); });
+    renderTabela();
+  }
+
+  function aba(id, rot, n) {
+    return '<button data-aba="' + id + '" class="' + (EST.aba === id ? 'on' : '') + '">' + rot + ' <span class="n">' + n + '</span></button>';
+  }
+
+  function idade(iso) {
+    if (!iso) return '—';
+    const min = (Date.now() - new Date(iso).getTime()) / 60000;
+    if (min < 60) return Math.max(1, Math.round(min)) + ' min';
+    if (min < 1440) return Math.round(min / 60) + ' h';
+    const d = Math.round(min / 1440);
+    return d + (d === 1 ? ' dia' : ' dias');
+  }
+
+  function renderTabela() {
+    const q = EST.busca.trim().toLowerCase();
+    const lista = (DADOS.itens || []).filter((i) =>
+      (EST.aba === 'todos' || (EST.aba === 'anunciados' ? i.anunciado !== false : tipo(i) === EST.aba)) &&
+      (!q || String(i.sku).toLowerCase().includes(q) || String(i.nome || '').toLowerCase().includes(q)))
+      .sort((a, b) => (a.anunciado === false) - (b.anunciado === false) || a.saldo - b.saldo);
+    const alvo = document.getElementById('tabela');
+    if (!lista.length) { alvo.innerHTML = '<div class="tudo-certo" style="padding:22px 20px"><span class="ic"><svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M4.5 10.5l3.5 3.5 7.5-8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Nada aqui — tudo em dia.</div>'; return; }
+    let h = '<div class="table-scroll"><table><thead><tr><th>Produto</th><th class="num">Saldo no site</th><th class="num">Outros depósitos</th><th>O que fazer</th><th>Negativo há</th></tr></thead><tbody>';
+    for (const i of lista) {
+      const t = tipo(i);
+      const acao = t === 'transferir' ? '<span class="pill" style="color:var(--warn)">Transferir ' + Math.min(i.outrosDepositos, Math.abs(i.saldo)) + ' pro site</span>'
+        : t === 'fisico' ? '<span class="pill alert">Conferir físico e acertar</span>'
+        : '<span class="pill">Não anunciado · acertar quando der</span>';
+      h += '<tr><td><div style="max-width:420px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis" title="' + esc(i.nome) + '">' + esc(i.nome || 'sem nome') + '</div>' +
+        '<div class="mono" style="font-size:11px; color:var(--ink-faint)">' + esc(i.sku) + '</div></td>' +
+        '<td class="num delta-neg">' + i.saldo + '</td>' +
+        '<td class="num">' + (i.outrosDepositos ?? '—') + '</td>' +
+        '<td>' + acao + '</td>' +
+        '<td style="color:var(--ink-dim); white-space:nowrap" title="' + (i.desde ? new Date(i.desde).toLocaleString('pt-BR') : '') + '">' + idade(i.desde) + '</td></tr>';
+    }
+    alvo.innerHTML = h + '</tbody></table></div>';
   }
 
   verificarAcesso(carregar);

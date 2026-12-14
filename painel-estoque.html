@@ -190,7 +190,7 @@
     const max = Math.max(...baldes.map((b) => b.n), 1);
     const passo = (W - gut) / baldes.length, larg = Math.max(4, Math.min(22, passo * 0.56));
     let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" id="graf">';
-    [0, 0.5, 1].forEach((f) => {
+    (max >= 2 ? [0, 0.5, 1] : [0, 1]).forEach((f) => {
       const y = base - f * (base - topo);
       svg += '<line class="grade" x1="' + gut + '" x2="' + W + '" y1="' + y + '" y2="' + y + '"/>' +
         '<text class="eixo" x="0" y="' + (y + 3) + '">' + Math.round(f * max) + '</text>';

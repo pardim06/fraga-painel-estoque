@@ -6,19 +6,6 @@
 <title>Estoque Nuvemshop · Fraga Bike Shop</title>
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="stylesheet" href="assets/estilo.css?v=202612142000">
-<style>
-  .hbar-row { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
-  .hbar-row:last-child { margin-bottom: 0; }
-  .hbar-row .hbar-label { width: 170px; flex-shrink: 0; font-size: 12.5px; color: var(--ink-dim); display: flex; align-items: center; gap: 7px; }
-  .hbar-row .hbar-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-  .hbar-row .hbar-track { position: relative; flex: 1; background: var(--bg-raised); border-radius: 999px; height: 16px; overflow: hidden; }
-  .hbar-row .hbar-fill { height: 100%; border-radius: 999px; transition: width .6s cubic-bezier(.16,1,.3,1); }
-  .hbar-row .hbar-valor { width: 46px; text-align: right; flex-shrink: 0; font-size: 12.5px; font-weight: 700; }
-
-  .diff-chip { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; font-size: 12.5px; }
-  .diff-chip .barra-mini { width: 36px; height: 5px; border-radius: 999px; background: var(--bg-raised); overflow: hidden; position: relative; }
-  .diff-chip .barra-mini .preench { position: absolute; top: 0; bottom: 0; border-radius: 999px; }
-</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/supabase-auth.js"></script>
 </head>
@@ -103,42 +90,37 @@
   <main class="content">
     <div class="page-head rise">
       <div>
+        <div class="crumbs">Estoque <span>›</span> <b>Nuvemshop</b></div>
         <h1>Estoque Nuvemshop</h1>
-        <div class="subtitle">Fraga Bike Shop · Bling × Nuvemshop (fragabikeshop.com.br)</div>
+        <div class="subtitle" id="sub-atualizado">Bling × Nuvemshop</div>
       </div>
-      <div class="badge-live"><span class="dot"></span> Confere a cada 5min</div>
+      <div class="acoes">
+        <div class="badge-live"><span class="dot"></span> Ao vivo · a cada 5 min</div>
+      </div>
     </div>
 
     <div id="conteudo"></div>
 
-    <footer>Painel interno · dados do último resultado gerado pelo verificador Nuvemshop × Bling</footer>
+    <footer>Os números comparam o saldo do depósito "1 - SITE / MERCADO LIVRE" no Bling com o estoque publicado em cada produto da loja Nuvemshop (fragabikeshop.com.br). Quando a loja mostra mais do que existe, o sistema corrige sozinho.</footer>
   </main>
 </div>
 
 <script>
-  async function carregar() {
-    renderCarregando();
+  const fmt = (n) => (n ?? 0).toLocaleString('pt-BR');
+  let ESTADO = { divs: [], historico: [], aba: 'todas', busca: '', histTodos: false };
 
+  async function carregar() {
+    document.getElementById('conteudo').innerHTML = '<div class="loading-state">Carregando…</div>';
     const [dados, historico] = await Promise.all([
       buscarDados('resultado-nuvemshop.json'),
       buscarDados('historico-correcoes-nuvemshop.json'),
     ]);
-
     if (!dados) {
-      renderErro('Não foi possível carregar os dados. Só existem depois da primeira execução do workflow no GitHub Actions.');
+      document.getElementById('conteudo').innerHTML =
+        '<div class="error-state">Não foi possível carregar os dados. Só existem depois da primeira execução do verificador.</div>';
       return;
     }
-
     renderPainel(dados, historico || []);
-  }
-
-  function renderCarregando() {
-    document.getElementById('conteudo').innerHTML = '<div class="loading-state">Carregando…</div>';
-  }
-
-  function renderErro(msg, detalhe) {
-    document.getElementById('conteudo').innerHTML =
-      '<div class="error-state">' + escapeHtml(msg) + (detalhe ? '<span class="detail">' + escapeHtml(detalhe) + '</span>' : '') + '</div>';
   }
 
   function escapeHtml(texto) {
@@ -149,175 +131,256 @@
 
   function formatarData(iso) {
     if (!iso) return '—';
-    const d = new Date(iso);
-    return d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
   }
 
-  // Positivo: Bling tem mais que a Nuvemshop. Negativo: Bling tem menos que
-  // a Nuvemshop publicada (risco de vender sem estoque).
-  function formatarDiferenca(n) {
-    return (n > 0 ? '+' : '') + n;
+  function haQuanto(iso) {
+    if (!iso) return '';
+    const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (min < 1) return 'agora mesmo';
+    if (min < 60) return 'há ' + min + ' min';
+    const h = Math.round(min / 60);
+    return h < 24 ? 'há ' + h + ' h' : formatarData(iso);
   }
 
+  function formatarDiferenca(n) { return (n > 0 ? '+' : '') + n; }
+
+  // Só o sentido de risco (Bling < Nuvemshop) passa por correção automática.
   function statusDe(d) {
     if (d.diferenca >= 0) return 'semAcao';
     return d.corrigido ? 'corrigido' : 'falha';
   }
-
-  function statusBadge(d) {
+  function statusPill(d) {
     const s = statusDe(d);
-    if (s === 'semAcao') return '<span class="status-badge neutral">sem ação</span>';
-    if (s === 'corrigido') return '<span class="status-badge ok" title="' + escapeHtml(d.corrigidoDetalhe || '') + '">Corrigido</span>';
-    return '<span class="status-badge alert" title="' + escapeHtml(d.corrigidoDetalhe || '') + '">Falha ao corrigir</span>';
+    const t = escapeHtml(d.corrigidoDetalhe || '');
+    if (s === 'semAcao') return '<span class="pill">Sem ação</span>';
+    if (s === 'corrigido') return '<span class="pill ok" title="' + t + '">Corrigido</span>';
+    return '<span class="pill alert" title="' + t + '">Falha ao corrigir</span>';
   }
-
   function statusTexto(d) {
     const s = statusDe(d);
     return s === 'semAcao' ? 'Sem acao' : s === 'corrigido' ? 'Corrigido' : 'Falha ao corrigir';
   }
 
-  function diffChip(n, max) {
-    const pct = max > 0 ? Math.min(100, (Math.abs(n) / max) * 100) : 0;
-    const cor = n < 0 ? 'var(--alert)' : 'var(--ink-faint)';
-    const lado = n < 0 ? 'right:0;' : 'left:0;';
-    return '<span class="diff-chip">' + formatarDiferenca(n) +
-      '<span class="barra-mini"><span class="preench" style="' + lado + 'width:' + pct + '%; background:' + cor + ';"></span></span>' +
-      '</span>';
+  // Correções por janela de 3h nas últimas 72h (série única: barras laranja).
+  function serieCorrecoes(historico) {
+    const JANELA = 3 * 3600000, N = 24;
+    const fim = Math.ceil(Date.now() / JANELA) * JANELA;
+    const baldes = Array.from({ length: N }, (_, i) => ({ ini: fim - (N - i) * JANELA, n: 0 }));
+    for (const h of historico) {
+      const t = new Date(h.dataHora).getTime();
+      const i = Math.floor((t - (fim - N * JANELA)) / JANELA);
+      if (i >= 0 && i < N) baldes[i].n++;
+    }
+    return baldes;
+  }
+
+  function sparkline(valores, cor) {
+    const w = 200, h = 34, max = Math.max(...valores, 1);
+    const pts = valores.map((v, i) => [(i / (valores.length - 1)) * w, h - 2 - (v / max) * (h - 6)]);
+    const linha = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    return '<svg class="spark" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
+      '<path d="' + linha + ' L' + w + ' ' + h + ' L0 ' + h + ' Z" fill="' + cor + '" opacity=".12"/>' +
+      '<path d="' + linha + '" fill="none" stroke="' + cor + '" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
+  }
+
+  // Desenhado na largura real do container (sem esticar texto nem barra).
+  function graficoBarras(baldes, W) {
+    const H = 190, base = 168, topo = 14, gut = 28;
+    const max = Math.max(...baldes.map((b) => b.n), 1);
+    const passo = (W - gut) / baldes.length, larg = Math.max(4, Math.min(22, passo * 0.56));
+    let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" id="graf">';
+    (max >= 2 ? [0, 0.5, 1] : [0, 1]).forEach((f) => {
+      const y = base - f * (base - topo);
+      svg += '<line class="grade" x1="' + gut + '" x2="' + W + '" y1="' + y + '" y2="' + y + '"/>' +
+        '<text class="eixo" x="0" y="' + (y + 3) + '">' + Math.round(f * max) + '</text>';
+    });
+    baldes.forEach((b, i) => {
+      const x = gut + i * passo + (passo - larg) / 2;
+      const alt = b.n ? Math.max(3, (b.n / max) * (base - topo)) : 0;
+      if (alt) svg += '<path class="barra" data-i="' + i + '" d="M' + x + ' ' + base + ' V' + (base - alt + 4) + ' q0 -4 4 -4 h' + (larg - 8) + ' q4 0 4 4 V' + base + ' Z"/>';
+      svg += '<rect class="alvo" data-i="' + i + '" x="' + (gut + i * passo) + '" y="0" width="' + passo + '" height="' + base + '"/>';
+      if (i % 4 === 0) {
+        const d = new Date(b.ini);
+        svg += '<text class="eixo" x="' + (gut + i * passo + passo / 2) + '" y="' + (H - 4) + '" text-anchor="middle">' +
+          d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '') + ' ' + String(d.getHours()).padStart(2, '0') + 'h</text>';
+      }
+    });
+    return svg + '</svg>';
+  }
+
+  function ligarTooltip(baldes) {
+    const graf = document.getElementById('graf');
+    const tip = document.getElementById('tip');
+    if (!graf) return;
+    graf.addEventListener('mousemove', (e) => {
+      const alvo = e.target.closest('.alvo, .barra');
+      graf.querySelectorAll('.barra.ativa').forEach((b) => b.classList.remove('ativa'));
+      if (!alvo) { tip.style.opacity = 0; return; }
+      const i = +alvo.dataset.i, b = baldes[i];
+      const barra = graf.querySelector('.barra[data-i="' + i + '"]');
+      if (barra) barra.classList.add('ativa');
+      const ini = new Date(b.ini), fim = new Date(b.ini + 3 * 3600000);
+      tip.innerHTML = '<span class="t">' + ini.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }) +
+        ' · ' + String(ini.getHours()).padStart(2, '0') + 'h–' + String(fim.getHours()).padStart(2, '0') + 'h</span><b>' + b.n + '</b> correç' + (b.n === 1 ? 'ão' : 'ões');
+      const caixa = graf.parentElement.getBoundingClientRect();
+      tip.style.left = (e.clientX - caixa.left) + 'px';
+      tip.style.top = (e.clientY - caixa.top) + 'px';
+      tip.style.opacity = 1;
+    });
+    graf.addEventListener('mouseleave', () => {
+      tip.style.opacity = 0;
+      graf.querySelectorAll('.barra.ativa').forEach((b) => b.classList.remove('ativa'));
+    });
   }
 
   function renderPainel(dados, historico) {
-    const { atualizadoEm, totalSkus, corretos, totalDivergentes, divergencias, semSkuNoBling } = dados;
-    const total = totalSkus ?? 0;
-    const ok = corretos ?? 0;
+    const { atualizadoEm, totalSkus, corretos, divergencias } = dados;
+    const total = totalSkus ?? 0, ok = corretos ?? 0;
     const divs = divergencias || [];
     const corrigidos = divs.filter((d) => statusDe(d) === 'corrigido').length;
     const falhas = divs.filter((d) => statusDe(d) === 'falha').length;
     const semAcao = divs.filter((d) => statusDe(d) === 'semAcao').length;
+    ESTADO.divs = divs;
+    ESTADO.historico = historico;
+    window._divergenciasAtuais = divs;
 
-    window._divergenciasNuvemshopAtuais = divs;
+    document.getElementById('sub-atualizado').textContent = 'Bling × Nuvemshop · atualizado ' + haQuanto(atualizadoEm);
 
-    let html = '';
+    const pct = total ? (ok / total) * 100 : 0;
+    const pctTxt = pct.toLocaleString('pt-BR', { maximumFractionDigits: 1, minimumFractionDigits: pct < 100 ? 1 : 0 });
+    const baldes = serieCorrecoes(historico);
+    const corr72 = baldes.reduce((s, b) => s + b.n, 0);
+    const porDia = [0, 1, 2].map((d) => baldes.slice(d * 8, d * 8 + 8).reduce((s, b) => s + b.n, 0));
 
-    // ---- KPIs ----
-    const ICONE_ESTOQUE_OK = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M5.5 7h9l1 10.5a1 1 0 01-1 1.1H5.5a1 1 0 01-1-1.1L5.5 7z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 7V5.5a2.5 2.5 0 015 0V7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
-    const ICONE_DIVERGENCIA = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M10 3.2l7.5 13H2.5l7.5-13z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8.5v3.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="14.2" r="0.9" fill="currentColor"/></svg>';
-    const ICONE_CORRIGIDO = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 10.2l2.3 2.3 4.2-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    const ICONE_FALHA = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><path d="M7.3 7.3l5.4 5.4M12.7 7.3l-5.4 5.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+    let html = '<div class="bento rise">';
 
-    // Anel de progresso (SVG) pro KPI "SKUs em dia" — é uma fração de um
-    // total, visualiza melhor como anel do que como ícone + número solto.
-    function anelProgresso(valor, total, emDia) {
-      const tamanho = 72, stroke = 7;
-      const r = (tamanho - stroke) / 2;
-      const c = 2 * Math.PI * r;
-      const fracao = total > 0 ? Math.min(1, valor / total) : 0;
-      const offset = c * (1 - fracao);
-      const cor = emDia ? '#34d399' : '#fb923c';
-      return '<div style="position:relative; width:' + tamanho + 'px; height:' + tamanho + 'px; flex-shrink:0;">' +
-        '<svg width="' + tamanho + '" height="' + tamanho + '" viewBox="0 0 ' + tamanho + ' ' + tamanho + '" style="transform:rotate(-90deg);">' +
-        '<circle cx="' + (tamanho / 2) + '" cy="' + (tamanho / 2) + '" r="' + r + '" fill="none" stroke="var(--line-strong)" stroke-width="' + stroke + '"/>' +
-        '<circle cx="' + (tamanho / 2) + '" cy="' + (tamanho / 2) + '" r="' + r + '" fill="none" stroke="' + cor + '" stroke-width="' + stroke + '" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + offset.toFixed(1) + '" style="transition: stroke-dashoffset 1s var(--ease); filter: drop-shadow(0 0 4px ' + cor + '80);"/>' +
-        '</svg>' +
-        '<div style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;">' +
-        '<div style="font-size:15px; font-weight:800; color:var(--ink); line-height:1;">' + valor + '</div>' +
-        '<div style="font-size:9.5px; color:var(--ink-faint); margin-top:1px;">/ ' + total + '</div>' +
-        '</div></div>';
-    }
+    // herói: saúde do estoque
+    html += '<div class="card card-heroi span-5' + (pct >= 98 ? ' bom' : '') + '">' +
+      '<div class="card-titulo"><span class="ponto" style="background:' + (pct >= 98 ? 'var(--ok)' : 'var(--warn)') + '"></span>Saúde do estoque na Nuvemshop</div>' +
+      '<div class="numero-heroi">' + pctTxt + '<small>%</small></div>' +
+      '<div style="color:var(--ink-dim); font-size:13px;"><b style="color:var(--ink)">' + fmt(ok) + '</b> de ' + fmt(total) + ' SKUs batendo com o Bling</div>' +
+      '<div class="segmentos" title="' + fmt(ok) + ' em dia · ' + fmt(divs.length) + ' divergentes">' +
+        '<span style="width:' + (total ? ok / total * 100 : 0) + '%; background:var(--ok)"></span>' +
+        '<span style="width:' + (total ? corrigidos / total * 100 : 0) + '%; background:#22a06b; opacity:.55"></span>' +
+        '<span style="width:' + (total ? falhas / total * 100 : 0) + '%; background:var(--alert)"></span>' +
+        '<span style="width:' + (total ? semAcao / total * 100 : 0) + '%; background:var(--ink-faint)"></span>' +
+      '</div>' +
+      '<div class="legenda"><span><i style="background:var(--ok)"></i>Em dia<b>' + fmt(ok) + '</b></span>' +
+        '<span><i style="background:var(--alert)"></i>Falha<b>' + falhas + '</b></span>' +
+        '<span><i style="background:var(--ink-faint)"></i>Bling &gt; Nuvemshop<b>' + semAcao + '</b></span></div>' +
+      '</div>';
 
-    html += '<div class="kpi-grid rise">';
-    html += '  <div class="kpi-card' + (ok === total && total > 0 ? ' ok' : '') + '" style="display:flex; align-items:center; gap:16px;">' +
-      anelProgresso(ok, total, ok === total && total > 0) +
-      '<div class="lbl">SKUs em dia</div></div>';
-    html += '  <div class="kpi-card' + (totalDivergentes > 0 ? ' alert' : ' ok') + '"><div class="icon-wrap">' + ICONE_DIVERGENCIA + '</div><div class="lbl">Divergências</div><div class="val">' + (totalDivergentes ?? 0) + '</div></div>';
-    html += '  <div class="kpi-card ok"><div class="icon-wrap">' + ICONE_CORRIGIDO + '</div><div class="lbl">Corrigido automaticamente</div><div class="val">' + corrigidos + '</div></div>';
-    html += '  <div class="kpi-card' + (falhas > 0 ? ' alert' : '') + '"><div class="icon-wrap">' + ICONE_FALHA + '</div><div class="lbl">Falha, precisa atenção</div><div class="val">' + falhas + '</div></div>';
-    html += '</div>';
+    // métricas
+    html += '<div class="span-7" style="display:grid; grid-template-columns:repeat(3,1fr); gap:12px;">';
+    html += '<div class="card metrica"><div class="card-titulo">Divergências agora</div>' +
+      '<div class="valor">' + fmt(divs.length) + '</div>' +
+      '<div class="card-rodape">' + corrigidos + ' corrigidas sozinhas nesta checagem</div></div>';
+    html += '<div class="card metrica"><div class="card-titulo">Precisam de atenção</div>' +
+      '<div class="valor ' + (falhas ? 'alert' : 'ok') + '">' + falhas + '</div>' +
+      '<div class="card-rodape">' + (falhas ? 'A correção automática não conseguiu' : 'Nada pendente') + '</div></div>';
+    html += '<div class="card metrica"><div class="card-titulo">Correções · 72h</div>' +
+      '<div class="valor">' + fmt(corr72) + '</div>' + sparkline(baldes.map((b) => b.n), '#ea6a12') +
+      '<div class="card-rodape" style="margin-top:4px">Hoje ' + porDia[2] + ' · ontem ' + porDia[1] + '</div></div>';
+    html += '</div></div>';
 
-    // ---- composição ----
-    if (divs.length > 0) {
-      const compMax = Math.max(corrigidos, falhas, semAcao, 1);
-      html += '<div class="section-header rise" style="animation-delay:.06s; margin-top:24px;"><div class="section-title">Composição das divergências</div></div>';
-      html += '<div class="metrica-card rise" style="animation-delay:.08s; background:var(--bg-panel); border:1px solid var(--line); border-radius:14px; padding:18px 20px;">';
-      html += '  <div class="hbar-row"><div class="hbar-label"><span class="hbar-dot" style="background:var(--ok);"></span>Corrigido automaticamente</div><div class="hbar-track"><div class="hbar-fill" style="width:' + (corrigidos / compMax * 100) + '%; background:var(--ok);"></div></div><div class="hbar-valor">' + corrigidos + '</div></div>';
-      html += '  <div class="hbar-row"><div class="hbar-label"><span class="hbar-dot" style="background:var(--alert);"></span>Falha ao corrigir</div><div class="hbar-track"><div class="hbar-fill" style="width:' + (falhas / compMax * 100) + '%; background:var(--alert);"></div></div><div class="hbar-valor">' + falhas + '</div></div>';
-      html += '  <div class="hbar-row"><div class="hbar-label"><span class="hbar-dot" style="background:var(--ink-faint);"></span>Sem ação (Bling &gt; Nuvemshop)</div><div class="hbar-track"><div class="hbar-fill" style="width:' + (semAcao / compMax * 100) + '%; background:var(--ink-faint);"></div></div><div class="hbar-valor">' + semAcao + '</div></div>';
-      html += '</div>';
-    }
+    // gráfico
+    html += '<div class="card rise" style="margin-bottom:12px; animation-delay:.05s">' +
+      '<div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:12px;">' +
+      '<div><div class="section-title">Correções automáticas na Nuvemshop</div>' +
+      '<div class="card-rodape" style="margin-top:2px">Produtos ajustados pra bater com o Bling, por janela de 3 horas · últimas 72h</div></div>' +
+      '<div style="font-size:12px; color:var(--ink-dim)">Total <b style="color:var(--ink)">' + fmt(corr72) + '</b></div></div>' +
+      '<div class="grafico" id="grafico-box"></div></div>';
 
-    // ---- tabela ----
-    html += '<div class="section-header rise" style="animation-delay:.12s; margin-top:24px;">';
-    html += '  <div class="section-title">Divergências <span class="count-chip' + (totalDivergentes > 0 ? ' alert' : '') + '">' + divs.length + '</span></div>';
-    if (divs.length > 0) {
-      html += '  <div class="export-buttons">';
-      html += '    <button class="btn-export primary" onclick="exportarCSV()">Baixar CSV</button>';
-      html += '    <button class="btn-export secondary" onclick="copiarLista()">Copiar lista</button>';
-      html += '  </div>';
-    }
-    html += '</div>';
+    // tabela de divergências
+    html += '<div class="card card-tabela rise" style="margin-bottom:12px; animation-delay:.1s">' +
+      '<div class="toolbar"><div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap">' +
+      '<div class="section-title">Divergências</div>' +
+      '<div class="abas" id="abas">' +
+        aba('todas', 'Todas', divs.length) + aba('falha', 'Falhas', falhas) + aba('corrigido', 'Corrigidas', corrigidos) + aba('semAcao', 'Sem ação', semAcao) +
+      '</div></div>' +
+      '<div style="display:flex; gap:8px; align-items:center">' +
+      '<input class="busca" id="busca" placeholder="Buscar SKU ou produto" value="' + escapeHtml(ESTADO.busca) + '">' +
+      (divs.length ? '<button class="btn-export secondary" onclick="copiarLista()">Copiar</button><button class="btn-export primary" onclick="exportarCSV()">Baixar CSV</button>' : '') +
+      '</div></div><div id="tabela-div"></div></div>';
 
-    if (divs.length > 0) {
-      const maxDiff = Math.max(...divs.map((d) => Math.abs(d.diferenca)), 1);
-      html += '<div class="table-scroll rise" style="animation-delay:.16s"><table><thead><tr>' +
-        '<th>SKU</th><th>Produto</th><th class="num">Bling</th><th class="num">Nuvemshop</th><th class="num">Diferença</th><th>Status</th>' +
-        '</tr></thead><tbody>';
-      divs
-        .slice()
-        .sort((a, b) => a.diferenca - b.diferenca)
-        .forEach((d) => {
-          html += '<tr>' +
-            '<td class="sku">' + escapeHtml(d.sku) + '</td>' +
-            '<td class="produto" title="' + escapeHtml(d.nome) + '">' + escapeHtml(d.nome || '—') + '</td>' +
-            '<td class="num">' + d.qtdBling + '</td>' +
-            '<td class="num">' + d.qtdNuvemshop + '</td>' +
-            '<td class="num">' + diffChip(d.diferenca, maxDiff) + '</td>' +
-            '<td>' + statusBadge(d) + '</td>' +
-            '</tr>';
-        });
-      html += '</tbody></table></div>';
-    } else {
-      html += '<div class="empty-state rise" style="animation-delay:.16s">' +
-        '<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M6 10.5l2.5 2.5L14 7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-        'Estoque em dia, nenhuma divergência encontrada</div>';
-    }
+    // histórico
+    html += '<div class="card card-tabela rise" style="animation-delay:.15s">' +
+      '<div class="toolbar"><div class="section-title">Histórico de correções <span class="count-chip">' + historico.length + '</span>' +
+      '<span style="font-size:12px;font-weight:400;color:var(--ink-faint)">últimos 3 dias</span></div></div>' +
+      '<div id="tabela-hist"></div></div>';
 
-    if (semSkuNoBling && semSkuNoBling.length > 0) {
-      html += '<div class="updated-at rise" style="animation-delay:.2s; margin-top:16px;">' +
-        semSkuNoBling.length + ' SKU(s) da Nuvemshop não encontrados no Bling (produto pode estar inativo/excluído no Bling ou com código diferente)</div>';
-    }
-
-    if (historico && historico.length > 0) {
-      html += '<div class="section-header rise" style="animation-delay:.24s; margin-top:24px;">';
-      html += '  <div class="section-title">Histórico de correções automáticas <span class="count-chip">' + historico.length + '</span>' +
-        '<span style="font-size:11.5px;font-weight:400;color:var(--ink-faint);">últimos 3 dias</span></div>';
-      html += '</div>';
-      html += '<div class="table-scroll rise" style="animation-delay:.26s"><table><thead><tr>' +
-        '<th>SKU</th><th>Produto</th><th class="num">De</th><th class="num">Para</th><th>Quando</th>' +
-        '</tr></thead><tbody>';
-      historico.forEach((h) => {
-        html += '<tr>' +
-          '<td class="sku">' + escapeHtml(h.sku) + '</td>' +
-          '<td class="produto" title="' + escapeHtml(h.nome) + '">' + escapeHtml(h.nome || '—') + '</td>' +
-          '<td class="num">' + h.qtdAnteriorNuvemshop + '</td>' +
-          '<td class="num">' + h.qtdNova + '</td>' +
-          '<td>' + formatarData(h.dataHora) + '</td>' +
-          '</tr>';
-      });
-      html += '</tbody></table></div>';
-    }
-
-    html += '<div class="updated-at rise" style="animation-delay:.3s; margin-top:16px;">Última verificação: ' + formatarData(atualizadoEm) + '</div>';
-
+    html += '<div class="updated-at" style="border-top:none; padding-top:0;">Última verificação: ' + formatarData(atualizadoEm) + '</div>';
     document.getElementById('conteudo').innerHTML = html;
+
+    const box = document.getElementById('grafico-box');
+    const desenhar = () => { box.innerHTML = graficoBarras(baldes, box.clientWidth) + '<div class="tooltip" id="tip"></div>'; ligarTooltip(baldes); };
+    desenhar();
+    window.onresize = () => { clearTimeout(window._rz); window._rz = setTimeout(desenhar, 120); };
+    document.getElementById('abas').addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      ESTADO.aba = b.dataset.aba;
+      document.querySelectorAll('#abas button').forEach((x) => x.classList.toggle('on', x === b));
+      renderTabelaDiv();
+    });
+    document.getElementById('busca').addEventListener('input', (e) => { ESTADO.busca = e.target.value; renderTabelaDiv(); });
+    renderTabelaDiv();
+    renderTabelaHist();
+  }
+
+  function aba(id, rotulo, n) {
+    return '<button data-aba="' + id + '"' + (ESTADO.aba === id ? ' class="on"' : '') + '>' + rotulo + '<span class="n">' + n + '</span></button>';
+  }
+
+  function renderTabelaDiv() {
+    const q = ESTADO.busca.trim().toLowerCase();
+    const lista = ESTADO.divs
+      .filter((d) => ESTADO.aba === 'todas' || statusDe(d) === ESTADO.aba)
+      .filter((d) => !q || String(d.sku).toLowerCase().includes(q) || (d.nome || '').toLowerCase().includes(q))
+      .sort((a, b) => a.diferenca - b.diferenca);
+    const alvo = document.getElementById('tabela-div');
+    if (!ESTADO.divs.length) {
+      alvo.innerHTML = '<div class="empty-mini" style="padding:28px">Estoque em dia — nenhuma divergência encontrada</div>';
+      return;
+    }
+    if (!lista.length) { alvo.innerHTML = '<div class="empty-mini" style="padding:28px">Nada com esse filtro</div>'; return; }
+    let h = '<div class="table-scroll"><table><thead><tr><th>SKU</th><th>Produto</th><th class="num">Bling</th><th class="num">Nuvemshop</th><th class="num">Diferença</th><th>Status</th></tr></thead><tbody>';
+    lista.forEach((d) => {
+      h += '<tr><td class="sku">' + escapeHtml(d.sku) + '</td>' +
+        '<td class="produto" title="' + escapeHtml(d.nome) + '">' + escapeHtml(d.nome || '—') + '</td>' +
+        '<td class="num">' + d.qtdBling + '</td><td class="num">' + d.qtdNuvemshop + '</td>' +
+        '<td class="num ' + (d.diferenca < 0 ? 'delta-neg' : 'delta-pos') + '">' + formatarDiferenca(d.diferenca) + '</td>' +
+        '<td>' + statusPill(d) + '</td></tr>';
+    });
+    alvo.innerHTML = h + '</tbody></table></div>';
+  }
+
+  function renderTabelaHist() {
+    const hist = ESTADO.historico;
+    const alvo = document.getElementById('tabela-hist');
+    if (!hist.length) { alvo.innerHTML = '<div class="empty-mini" style="padding:28px">Nenhuma correção nos últimos 3 dias</div>'; return; }
+    const mostrar = ESTADO.histTodos ? hist : hist.slice(0, 12);
+    let h = '<div class="table-scroll"><table><thead><tr><th>Quando</th><th>SKU</th><th>Produto</th><th class="num">Loja antes</th><th class="num">Depois</th></tr></thead><tbody>';
+    mostrar.forEach((x) => {
+      h += '<tr><td style="white-space:nowrap; color:var(--ink-dim)">' + formatarData(x.dataHora) + '</td>' +
+        '<td class="sku">' + escapeHtml(x.sku) + '</td>' +
+        '<td class="produto" title="' + escapeHtml(x.nome) + '">' + escapeHtml(x.nome || '—') + '</td>' +
+        '<td class="num">' + x.qtdAnteriorNuvemshop + '</td><td class="num" style="color:var(--ink)">' + x.qtdNova + '</td></tr>';
+    });
+    h += '</tbody></table></div>';
+    if (hist.length > 12) h += '<button class="ver-mais" onclick="ESTADO.histTodos=!ESTADO.histTodos; renderTabelaHist()">' +
+      (ESTADO.histTodos ? 'Mostrar menos' : 'Ver todas as ' + hist.length + ' correções') + '</button>';
+    alvo.innerHTML = h;
   }
 
   function exportarCSV() {
-    const lista = window._divergenciasNuvemshopAtuais || [];
+    const lista = window._divergenciasAtuais || [];
     if (lista.length === 0) return;
 
     let csv = 'SKU;Produto;Estoque Bling;Estoque Nuvemshop;Diferenca;Status\n';
     lista
       .slice()
-      .sort((a, b) => a.diferenca - b.diferenca)
+      .sort((a, b) => Math.abs(b.diferenca) - Math.abs(a.diferenca))
       .forEach((d) => {
         csv += d.sku + ';' + (d.nome || '').replace(/;/g, ',') + ';' + d.qtdBling + ';' + d.qtdNuvemshop + ';' + formatarDiferenca(d.diferenca) + ';' + statusTexto(d) + '\n';
       });
@@ -335,13 +398,13 @@
   }
 
   function copiarLista() {
-    const lista = window._divergenciasNuvemshopAtuais || [];
+    const lista = window._divergenciasAtuais || [];
     if (lista.length === 0) return;
 
-    let texto = 'Divergências Nuvemshop x Bling (' + lista.length + '):\n\n';
+    let texto = 'Produtos para arrumar (' + lista.length + '):\n\n';
     lista
       .slice()
-      .sort((a, b) => a.diferenca - b.diferenca)
+      .sort((a, b) => Math.abs(b.diferenca) - Math.abs(a.diferenca))
       .forEach((d) => {
         texto += 'SKU ' + d.sku + ' (' + (d.nome || 'sem nome') + '): Bling ' + d.qtdBling + ' | Nuvemshop ' + d.qtdNuvemshop + ' | diferenca ' + formatarDiferenca(d.diferenca) + ' | ' + statusTexto(d) + '\n';
       });

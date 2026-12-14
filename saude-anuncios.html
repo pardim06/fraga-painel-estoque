@@ -6,21 +6,9 @@
 <title>Saúde dos Anúncios · Fraga Bike Shop</title>
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="stylesheet" href="assets/estilo.css?v=202612142000">
-<style>
-  .problema-tag {
-    display: inline-block;
-    font-size: 11.5px;
-    padding: 2px 8px;
-    border-radius: 999px;
-    margin: 2px 4px 2px 0;
-    background: var(--bg-raised);
-    color: var(--ink-dim);
-    border: 1px solid var(--line);
-  }
-  .problema-tag.warning { color: var(--alert); border-color: rgba(248,113,113,0.35); background: var(--alert-bg); }
-</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/supabase-auth.js"></script>
+<script src="assets/ui-v3.js?v=202612142000"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -103,103 +91,114 @@
   <main class="content">
     <div class="page-head rise">
       <div>
+        <div class="crumbs">Mercado Livre <span>›</span> <b>Saúde dos Anúncios</b></div>
         <h1>Saúde dos Anúncios</h1>
-        <div class="subtitle">Fraga Bike Shop · Mercado Livre</div>
+        <div class="subtitle" id="sub-atualizado">Anúncios com exposição reduzida ou em risco no Mercado Livre</div>
       </div>
-      <div class="badge-live"><span class="dot"></span> Atualiza 1x/dia</div>
+      <div class="acoes">
+        <div class="badge-live"><span class="dot"></span> Atualiza 1x por dia</div>
+      </div>
     </div>
 
     <div id="conteudo"></div>
 
-    <footer>Painel interno · anúncio "perdendo exposição" já está com alcance reduzido por reclamação/cancelamento recente. "Em alerta" ainda dá pra recuperar antes de perder alcance</footer>
+    <footer>"Perdendo exposição" e "Em alerta" vêm de reclamações e cancelamentos recentes daquele anúncio. O Mercado Livre não informa o motivo exato por anúncio na API: o detalhe fica em Reputação › Reclamações, cancelamentos e devoluções no painel de vendedor. As "oportunidades de qualidade" (fotos, ficha técnica…) ajudam a melhorar o anúncio, mas não são necessariamente a causa.</footer>
   </main>
 </div>
 
 <script>
-  function escapeHtml(texto) {
-    const div = document.createElement('div');
-    div.textContent = texto ?? '';
-    return div.innerHTML;
-  }
-
-  function formatarData(iso) {
-    if (!iso) return '—';
-    const d = new Date(iso);
-    return d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-  }
+  const { esc, num, haQuanto } = UI;
+  let DADOS = null;
+  const EST = { aba: 'todos', busca: '' };
 
   async function carregar() {
     document.getElementById('conteudo').innerHTML = '<div class="loading-state">Carregando…</div>';
-    try {
-      const dados = await buscarDados('saude-anuncios.json');
-      if (!dados) throw new Error('sem dados');
-      render(dados);
-    } catch (err) {
-      document.getElementById('conteudo').innerHTML =
-        '<div class="error-state">Não foi possível carregar os dados. O arquivo saude-anuncios.json só existe depois da primeira execução do workflow "Gerar lista de compras".' +
-        '<span class="detail">' + escapeHtml(err.message) + '</span></div>';
+    try { DADOS = await buscarDados('saude-anuncios.json'); } catch {}
+    if (!DADOS) {
+      document.getElementById('conteudo').innerHTML = '<div class="error-state">Ainda sem dados. Aparecem depois da primeira execução diária da verificação de saúde dos anúncios.</div>';
+      return;
     }
+    render();
   }
 
-  function render(dados) {
-    const { atualizadoEm, totalUnhealthy, totalWarning, itens } = dados;
-    const lista = itens || [];
+  function render() {
+    const itens = DADOS.itens || [];
+    const perdendo = DADOS.totalUnhealthy ?? itens.filter((i) => i.status === 'unhealthy').length;
+    const alerta = DADOS.totalWarning ?? itens.filter((i) => i.status !== 'unhealthy').length;
+    const oport = itens.reduce((s, i) => s + (i.problemas || []).length, 0);
+    document.getElementById('sub-atualizado').textContent = 'Anúncios com exposição reduzida ou em risco no Mercado Livre · verificado ' + haQuanto(DADOS.atualizadoEm);
 
-    let html = '';
-
-    const ICONE_SAUDE = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M10 17.5s-6.5-3.9-6.5-8.9A3.6 3.6 0 0110 6.1a3.6 3.6 0 016.5 2.5c0 5-6.5 8.9-6.5 8.9z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-    const ICONE_ALERTA = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M10 3.2l7.5 13H2.5l7.5-13z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8.5v3.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="14.2" r="0.9" fill="currentColor"/></svg>';
-
-    html += '<div class="kpi-grid rise">';
-    html += '  <div class="kpi-card' + (totalUnhealthy > 0 ? ' alert' : ' ok') + '"><div class="icon-wrap">' + ICONE_SAUDE + '</div>' +
-      '<div class="lbl">Perdendo exposição agora</div><div class="val">' + totalUnhealthy + '</div></div>';
-    html += '  <div class="kpi-card' + (totalWarning > 0 ? '' : ' ok') + '"><div class="icon-wrap">' + ICONE_ALERTA + '</div>' +
-      '<div class="lbl">Em alerta (ainda dá pra recuperar)</div><div class="val">' + totalWarning + '</div></div>';
-    html += '</div>';
-
-    html += '<div class="error-state rise" style="animation-delay:.05s; color:var(--ink-dim); background:var(--bg-panel); border-color:var(--line);">' +
-      '"Perdendo exposição" e "Em alerta" vêm de reclamações/cancelamentos recentes desse anúncio específico. O Mercado Livre não expõe o motivo exato por item via API. ' +
-      'Pra ver o detalhe, confira em <b>Reputação &gt; Reclamações, cancelamentos e devoluções</b> no seu painel de vendedor do Mercado Livre. ' +
-      'A coluna "Oportunidades de qualidade" abaixo é um dado complementar (fotos, ficha técnica etc.), ajuda a melhorar o anúncio, mas não é necessariamente a causa da perda de exposição.' +
+    const tot = (perdendo + alerta) || 1;
+    let html = '<div class="bento rise">';
+    html += '<div class="card card-heroi span-5' + (perdendo ? '' : ' bom') + '">' +
+      '<div class="card-titulo"><span class="ponto" style="background:' + (perdendo ? 'var(--alert)' : 'var(--ok)') + '"></span>Perdendo exposição agora</div>' +
+      '<div class="numero-heroi">' + perdendo + '</div>' +
+      '<div style="color:var(--ink-dim); font-size:13px;">' + (perdendo ? 'anúncio(s) com alcance reduzido por reclamação ou cancelamento recente' : 'nenhum anúncio com alcance reduzido') + '</div>' +
+      (perdendo + alerta ? '<div class="segmentos"><span style="width:' + perdendo / tot * 100 + '%; background:var(--alert)"></span><span style="width:' + alerta / tot * 100 + '%; background:var(--warn)"></span></div>' +
+        '<div class="legenda"><span><i style="background:var(--alert)"></i>Perdendo exposição<b>' + perdendo + '</b></span><span><i style="background:var(--warn)"></i>Em alerta<b>' + alerta + '</b></span></div>' : '') +
       '</div>';
 
-    html += '<div class="section-header rise" style="animation-delay:.06s; margin-top:20px;"><div class="section-title">Anúncios afetados <span class="count-chip' + (totalUnhealthy > 0 ? ' alert' : '') + '">' + lista.length + '</span></div></div>';
+    // oportunidades mais comuns
+    const freq = {};
+    itens.forEach((i) => (i.problemas || []).forEach((p) => { freq[p.titulo] = (freq[p.titulo] || 0) + 1; }));
+    const top = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const maxF = top.length ? top[0][1] : 1;
 
-    if (lista.length > 0) {
-      html += '<div class="table-scroll rise" style="animation-delay:.08s"><table><thead><tr>' +
-        '<th>Anúncio</th><th>Status</th><th>Oportunidades de qualidade (complementar)</th>' +
-        '</tr></thead><tbody>';
+    html += '<div class="span-7" style="display:grid; grid-template-rows:auto 1fr; gap:12px;">';
+    html += '<div style="display:grid; grid-template-columns:repeat(2,1fr); gap:12px;">';
+    html += '<div class="card metrica"><div class="card-titulo">Em alerta</div><div class="valor ' + (alerta ? '' : 'ok') + '">' + alerta + '</div>' +
+      '<div class="card-rodape" style="margin-top:10px">ainda dá pra recuperar antes de perder alcance</div></div>';
+    html += '<div class="card metrica"><div class="card-titulo">Oportunidades de qualidade</div><div class="valor">' + num(oport) + '</div>' +
+      '<div class="card-rodape" style="margin-top:10px">melhorias sugeridas pelo ML nesses anúncios</div></div>';
+    html += '</div>';
+    html += '<div class="card"><div class="section-title">O que mais aparece</div>' +
+      (top.length ? '<ol class="ranking" style="margin-top:8px">' + top.map(([t, n]) =>
+        '<li><div class="fundo" style="width:' + n / maxF * 100 + '%"></div><span class="nome" title="' + esc(t) + '">' + esc(t) + '</span><span class="num">' + n + '</span></li>').join('') + '</ol>'
+        : '<div class="empty-mini">Nenhuma oportunidade de qualidade apontada.</div>') + '</div>';
+    html += '</div></div>';
 
-      lista.forEach((item) => {
-        const linkAbre = item.link ? '<a href="' + escapeHtml(item.link) + '" target="_blank" rel="noopener">' + escapeHtml(item.titulo) + '</a>' : escapeHtml(item.titulo);
-        const badge = item.status === 'unhealthy'
-          ? '<span class="status-badge alert">Perdendo exposição</span>'
-          : '<span class="status-badge warn">Em alerta</span>';
-
-        const problemasHtml = (item.problemas || []).length > 0
-          ? item.problemas.map((p) => {
-              const linkProblema = p.link ? '<a href="' + escapeHtml(p.link) + '" target="_blank" rel="noopener" style="color:inherit;">' + escapeHtml(p.titulo) + '</a>' : escapeHtml(p.titulo);
-              return '<span class="problema-tag' + (p.tipo === 'warning' ? ' warning' : '') + '">' + linkProblema + '</span>';
-            }).join(' ')
-          : '<span style="color:var(--ink-faint);">—</span>';
-
-        html += '<tr>' +
-          '<td class="produto" style="max-width:260px" title="' + escapeHtml(item.titulo) + '">' + linkAbre + '</td>' +
-          '<td>' + badge + '</td>' +
-          '<td style="max-width:420px">' + problemasHtml + '</td>' +
-          '</tr>';
-      });
-
-      html += '</tbody></table></div>';
-    } else {
-      html += '<div class="empty-state rise" style="animation-delay:.08s">' +
-        '<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M6 10.5l2.5 2.5L14 7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-        'Nenhum anúncio com problema de qualidade no momento</div>';
-    }
-
-    html += '<div class="updated-at rise" style="animation-delay:.1s; margin-top:16px; border-top:none; padding-top:0;">Última verificação: ' + formatarData(atualizadoEm) + '</div>';
+    html += '<div class="card card-tabela rise" style="animation-delay:.05s">' +
+      '<div class="toolbar"><div class="abas" id="abas">' +
+        aba('todos', 'Todos', itens.length) + aba('unhealthy', 'Perdendo exposição', itens.filter((i) => i.status === 'unhealthy').length) +
+        aba('warning', 'Em alerta', itens.filter((i) => i.status !== 'unhealthy').length) +
+      '</div><input class="busca" id="busca" placeholder="Buscar anúncio" value="' + esc(EST.busca) + '"></div>' +
+      '<div id="tabela"></div></div>';
 
     document.getElementById('conteudo').innerHTML = html;
+    document.getElementById('abas').addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      EST.aba = b.dataset.aba;
+      document.querySelectorAll('#abas button').forEach((x) => x.classList.toggle('on', x === b));
+      renderTabela();
+    });
+    document.getElementById('busca').addEventListener('input', (e) => { EST.busca = e.target.value; renderTabela(); });
+    renderTabela();
+  }
+
+  function aba(id, rot, n) {
+    return '<button data-aba="' + id + '" class="' + (EST.aba === id ? 'on' : '') + '">' + rot + ' <span class="n">' + n + '</span></button>';
+  }
+
+  function renderTabela() {
+    const q = EST.busca.trim().toLowerCase();
+    const lista = (DADOS.itens || []).filter((i) =>
+      (EST.aba === 'todos' || (EST.aba === 'unhealthy') === (i.status === 'unhealthy')) &&
+      (!q || String(i.titulo || '').toLowerCase().includes(q) || String(i.itemId || '').toLowerCase().includes(q)));
+    const alvo = document.getElementById('tabela');
+    if (!lista.length) { alvo.innerHTML = '<div class="tudo-certo" style="padding:22px 20px"><span class="ic"><svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M4.5 10.5l3.5 3.5 7.5-8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Nenhum anúncio aqui.</div>'; return; }
+    let h = '<div class="table-scroll"><table><thead><tr><th>Anúncio</th><th>Situação</th><th>Oportunidades de qualidade</th></tr></thead><tbody>';
+    for (const i of lista) {
+      const probs = (i.problemas || []);
+      h += '<tr><td><div style="max-width:380px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis" title="' + esc(i.titulo) + '">' +
+        (i.link ? '<a href="' + esc(i.link) + '" target="_blank" rel="noopener">' + esc(i.titulo) + '</a>' : esc(i.titulo)) + '</div>' +
+        '<div class="mono" style="font-size:11px; color:var(--ink-faint)">' + esc(i.itemId) + (i.level ? ' · ' + esc(i.level) : '') + '</div></td>' +
+        '<td>' + (i.status === 'unhealthy' ? '<span class="pill alert">Perdendo exposição</span>' : '<span class="pill" style="color:var(--warn)">Em alerta</span>') + '</td>' +
+        '<td><div style="display:flex; flex-wrap:wrap; gap:6px; max-width:460px">' + (probs.length ? probs.map((p) =>
+          '<span class="pill" style="font-weight:500' + (p.tipo === 'warning' ? '; color:var(--warn)' : '') + '">' +
+          (p.link ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(p.titulo) + '</a>' : esc(p.titulo)) + '</span>').join('')
+          : '<span style="color:var(--ink-faint)">—</span>') + '</div></td></tr>';
+    }
+    alvo.innerHTML = h + '</tbody></table></div>';
   }
 
   verificarAcesso(carregar);
