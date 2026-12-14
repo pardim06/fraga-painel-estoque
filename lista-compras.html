@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lista de Compras · Fraga Bike Shop</title>
 <link rel="icon" type="image/png" href="assets/favicon.png">
-<link rel="stylesheet" href="assets/estilo.css?v=202612141930">
+<link rel="stylesheet" href="assets/estilo.css?v=202612142000">
 <style>
   .classe-badge {
     display: inline-block;
@@ -43,6 +43,7 @@
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/supabase-auth.js"></script>
+<script src="assets/ui-v3.js?v=202612142000"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -125,176 +126,242 @@
   <main class="content">
     <div class="page-head rise">
       <div>
+        <div class="crumbs">Compras <span>›</span> <b>Lista de Compras</b></div>
         <h1>Lista de Compras</h1>
-        <div class="subtitle">Fraga Bike Shop · reposição sugerida (todos os canais)</div>
+        <div class="subtitle" id="sub-atualizado">Reposição do estoque do site</div>
       </div>
-      <div class="badge-live"><span class="dot"></span> Atualiza 1x/dia</div>
+      <div class="acoes">
+        <div class="badge-live"><span class="dot"></span> Atualiza 1x por dia</div>
+      </div>
     </div>
 
     <div id="conteudo"></div>
 
-    <footer>Painel interno · reposição calculada a partir do histórico de vendas do Bling (canal Mercado Livre)</footer>
+    <footer id="rodape-premissas">Calculado com as vendas do e-commerce (Mercado Livre, Nuvemshop, Shopee e TikTok Shop) dos últimos 90 dias no Bling, comparadas com os últimos 30. Kits contam como venda de cada peça. O que falta no depósito do site sai primeiro dos outros depósitos; só o resto vira compra.</footer>
   </main>
 </div>
 
 <script>
-  function escapeHtml(texto) {
-    const div = document.createElement('div');
-    div.textContent = texto ?? '';
-    return div.innerHTML;
-  }
+  const { esc, num, moeda, moedaCurta, haQuanto } = UI;
+  let DADOS = null;
+  const EST = { aba: 'comprar', busca: '', classe: 'todas', limite: 50 };
 
-  function formatarData(iso) {
-    if (!iso) return '—';
-    const d = new Date(iso);
-    return d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-  }
-
-  function formatarMoeda(v) {
-    if (v === null || v === undefined) return '—';
-    return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  }
-
-  function setaTendencia(t) {
-    if (t === 'subindo') return '<span class="tend subindo">▲ subindo</span>';
-    if (t === 'caindo') return '<span class="tend caindo">▼ caindo</span>';
-    return '<span class="tend estável">estável</span>';
-  }
-
-  function textoUrgencia(u) {
-    if (u === 'atrasado') return 'Atrasado';
-    if (u === 'comprar') return 'Comprar';
-    if (u === 'sem_dado') return 'Sem dado';
-    return 'Ok';
-  }
-
-  function badgeUrgencia(i) {
-    return '<span class="urgencia-badge ' + i.urgencia + '" title="' + escapeHtml(i.mensagemUrgencia || '') + '">' + textoUrgencia(i.urgencia) + '</span>';
-  }
-
-  let ITENS_ATUAIS = [];
+  const COR_CLASSE = { A: '#ea6a12', B: '#3b82f6', C: '#7f8899' };
+  const TXT_ACAO = { comprar: 'Comprar', transferir: 'Transferir', transferir_e_comprar: 'Transferir + comprar', nenhuma: '—' };
+  const TXT_CONF = { alta: 'Alta', media: 'Média', baixa: 'Baixa', sem_dado: '—' };
 
   async function carregar() {
     document.getElementById('conteudo').innerHTML = '<div class="loading-state">Carregando…</div>';
-
-    try {
-      const dados = await buscarDados('lista-compras.json');
-      if (!dados) throw new Error('sem dados');
-      render(dados);
-    } catch (err) {
-      document.getElementById('conteudo').innerHTML =
-        '<div class="error-state">Não foi possível carregar a lista de compras. Ela só existe depois da primeira execução do workflow "Gerar lista de compras" no GitHub Actions (roda 1x/dia, pode levar ~20min pra terminar).' +
-        '<span class="detail">' + escapeHtml(err.message) + '</span></div>';
+    let dados = null;
+    try { dados = await buscarDados('lista-compras.json'); } catch {}
+    if (!dados) {
+      document.getElementById('conteudo').innerHTML = '<div class="error-state">Não foi possível carregar a lista. Ela só existe depois da primeira execução diária.</div>';
+      return;
     }
+    DADOS = dados;
+    render();
   }
 
-  function render(dados) {
-    const { atualizadoEm, parametros, resumo, itens } = dados;
-    ITENS_ATUAIS = (itens || []).filter((i) => i.precisaComprar);
+  // Arquivo antigo (antes de transferir/confiança) — deriva o que der.
+  function itensNormalizados() {
+    return (DADOS.itens || []).map((i) => ({
+      ...i,
+      acao: i.acao || (i.precisaComprar ? 'comprar' : 'nenhuma'),
+      quantidadeTransferir: i.quantidadeTransferir || 0,
+      estoqueOutrosDepositos: i.estoqueOutrosDepositos ?? null,
+      confianca: i.confianca || (i.vendidoUlt90d >= 6 ? 'alta' : i.vendidoUlt90d >= 3 ? 'media' : i.vendidoUlt90d > 0 ? 'baixa' : 'sem_dado'),
+    }));
+  }
 
-    let html = '';
+  function render() {
+    const r = DADOS.resumo || {};
+    const p = DADOS.parametros || {};
+    const itens = itensNormalizados();
+    const comprar = itens.filter((i) => i.quantidadeSugerida > 0 && i.acao !== 'transferir');
+    const transferir = itens.filter((i) => i.quantidadeTransferir > 0);
+    const atrasados = itens.filter((i) => i.acao !== 'nenhuma' && i.urgencia === 'atrasado');
+    const invClasse = r.investimentoPorClasse || comprar.reduce((acc, i) => {
+      if (i.investimentoLinha) acc[i.classeABC] = (acc[i.classeABC] || 0) + i.investimentoLinha; return acc; }, {});
+    const investimento = r.investimentoEstimado ?? Object.values(invClasse).reduce((s, v) => s + v, 0);
+    const unidades = comprar.reduce((s, i) => s + i.quantidadeSugerida, 0);
+    const confiaveis = comprar.filter((i) => i.confianca === 'alta').length;
 
-    const ICONE_RELOGIO = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><path d="M10 6.2V10l3 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    const ICONE_SACOLA = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M5 3h10v14l-5-2.5L5 17V3z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 7h5M7.5 10h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
-    const ICONE_INVESTIMENTO = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M3 16.5h14M5 16.5V10m4.5 6.5V6.5m4.5 10V4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    const ICONE_ALERTA = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M10 3.2l7.5 13H2.5l7.5-13z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8.5v3.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="14.2" r="0.9" fill="currentColor"/></svg>';
-    const ICONE_GENERICO = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="3" fill="currentColor"/></svg>';
+    document.getElementById('sub-atualizado').textContent =
+      'Atualizada ' + haQuanto(DADOS.atualizadoEm) + ' · ' + num(r.totalPedidosAnalisados) + ' pedidos analisados · cobertura alvo de ' + (p.coberturaAlvoDias || 22) + ' dias';
 
-    html += '<div class="kpi-grid rise">';
-    html += '  <div class="kpi-card ' + ((resumo.totalAtrasados ?? 0) > 0 ? 'alert' : 'ok') + '"><div class="icon-wrap">' + ICONE_RELOGIO + '</div>' +
-      '<div class="lbl">Pedido atrasado</div><div class="val">' + (resumo.totalAtrasados ?? 0) + '</div>' +
-      '<div class="sub">acaba antes do fornecedor conseguir entregar (' + parametros.leadTimeDias + ' dia(s))</div></div>';
-    html += '  <div class="kpi-card ' + (resumo.totalParaComprar > 0 ? 'alert' : 'ok') + '" style="animation-delay:.03s"><div class="icon-wrap">' + ICONE_SACOLA + '</div>' +
-      '<div class="lbl">Produtos pra comprar</div><div class="val">' + resumo.totalParaComprar + '</div>' +
-      '<div class="sub">de ' + resumo.totalProdutosAnalisados + ' analisados</div></div>';
-    html += '  <div class="kpi-card" style="animation-delay:.05s"><div class="icon-wrap">' + ICONE_INVESTIMENTO + '</div>' +
-      '<div class="lbl">Investimento estimado</div><div class="val" style="font-size:22px;">' + formatarMoeda(resumo.investimentoEstimado) + '</div>' +
-      '<div class="sub">' + (resumo.produtosSemDadoCusto > 0 ? resumo.produtosSemDadoCusto + ' sem custo cadastrado (fora da soma)' : 'todos os itens com custo cadastrado') + '</div></div>';
-    html += '  <div class="kpi-card alert" style="animation-delay:.1s"><div class="icon-wrap">' + ICONE_ALERTA + '</div>' +
-      '<div class="lbl">Classe A em risco</div><div class="val">' + resumo.classeA_paraComprar + '</div>' +
-      '<div class="sub">seus produtos mais importantes (maior faturamento)</div></div>';
-    html += '  <div class="kpi-card" style="animation-delay:.15s"><div class="icon-wrap">' + ICONE_GENERICO + '</div>' +
-      '<div class="lbl">Classe B / C em risco</div><div class="val">' + (resumo.classeB_paraComprar + resumo.classeC_paraComprar) + '</div>' +
-      '<div class="sub">' + resumo.classeB_paraComprar + ' classe B · ' + resumo.classeC_paraComprar + ' classe C</div></div>';
-    html += '</div>';
+    let html = '<div class="bento rise">';
 
-    html += '<div class="params-note rise" style="animation-delay:.18s">' +
-      'Considera vendas dos últimos ' + parametros.janelaAnaliseDias + ' dias (' + parametros.canalConsiderado + '), ' +
-      'lead time de reposição de ' + parametros.leadTimeDias + ' dia(s) + ' + parametros.segurancaDias + ' dia(s) de segurança ' +
-      '(cobertura alvo: ' + parametros.coberturaAlvoDias + ' dias). Curva ABC por ' + parametros.criterioABC + '. ' +
-      'Última atualização: ' + formatarData(atualizadoEm) + ' · ' + resumo.totalPedidosAnalisados + ' pedido(s) analisado(s).' +
+    // herói: investimento
+    const totInv = Object.values(invClasse).reduce((s, v) => s + v, 0) || 1;
+    html += '<div class="card card-heroi span-5">' +
+      '<div class="card-titulo"><span class="ponto" style="background:#ea6a12"></span>Investimento pra repor</div>' +
+      '<div class="numero-heroi moeda"><small>R$</small>' + num(Math.round(investimento)) + '</div>' +
+      '<div class="linha-kpi"><span><b>' + num(comprar.length) + '</b> produtos</span><span class="sep-v"></span><span><b>' + num(unidades) + '</b> unidades</span>' +
+        (r.produtosSemDadoCusto ? '<span class="sep-v"></span><span>' + r.produtosSemDadoCusto + ' sem custo no Bling</span>' : '') + '</div>' +
+      '<div class="segmentos grossa">' + ['A', 'B', 'C'].map((c) => '<span style="width:' + ((invClasse[c] || 0) / totInv * 100) + '%; background:' + COR_CLASSE[c] + '"></span>').join('') + '</div>' +
+      '<div class="legenda">' + ['A', 'B', 'C'].map((c) => '<span><i style="background:' + COR_CLASSE[c] + '"></i>Classe ' + c + '<b>' + moedaCurta(invClasse[c] || 0) + '</b></span>').join('') + '</div>' +
       '</div>';
 
-    html += '<div class="section-header rise" style="animation-delay:.2s">';
-    html += '  <div class="section-title">Sugestão de compra <span class="count-chip' + (ITENS_ATUAIS.length > 0 ? ' alert' : '') + '">' + ITENS_ATUAIS.length + '</span></div>';
-    if (ITENS_ATUAIS.length > 0) {
-      html += '  <div class="export-buttons"><button class="btn-export primary" onclick="exportarCSV()">Baixar CSV</button></div>';
-    }
+    // métricas
+    html += '<div class="span-7" style="display:grid; grid-template-columns:repeat(3,1fr); gap:12px;">';
+    html += '<div class="card metrica"><div class="card-titulo">Pedido já atrasado</div>' +
+      '<div class="valor ' + (atrasados.length ? 'alert' : 'ok') + '">' + atrasados.length + '</div>' +
+      '<div class="card-rodape" style="margin-top:10px">Acabam antes do fornecedor entregar (' + (p.leadTimeDias || 7) + ' dias). Peça hoje.</div></div>';
+    html += '<div class="card metrica"><div class="card-titulo">Transferir, sem comprar</div>' +
+      '<div class="valor">' + num(transferir.length) + '</div>' +
+      '<div class="card-rodape" style="margin-top:10px">' + num(transferir.reduce((s, i) => s + i.quantidadeTransferir, 0)) + ' unidades paradas em outros depósitos que resolvem a falta no site</div></div>';
+    const pctConf = comprar.length ? Math.round(confiaveis / comprar.length * 100) : 0;
+    html += '<div class="card metrica"><div class="card-titulo">Previsão confiável</div>' +
+      '<div class="valor">' + pctConf + '<small>%</small></div>' +
+      '<div class="taxa-trilho" style="margin-top:14px"><div class="cheio" style="width:' + pctConf + '%"></div></div>' +
+      '<div class="card-rodape" style="margin-top:8px">' + confiaveis + ' de ' + comprar.length + ' compras com 6+ pedidos em 90 dias</div></div>';
+    html += '</div></div>';
+
+    // gráfico semanal
+    const serie = r.vendasSemanaisTotal;
+    html += '<div class="bento rise" style="animation-delay:.05s">';
+    html += '<div class="card card-flex span-7"><div class="cab-card" style="margin-bottom:6px"><div><div class="section-title">Unidades vendidas por semana</div>' +
+      '<div class="card-rodape" style="margin-top:2px">Todos os produtos do e-commerce · últimas 13 semanas (base da previsão)</div></div></div>' +
+      (serie ? '<div class="grafico-linha" id="graf-semanas"></div>' : '<div class="empty-mini">Aparece depois da próxima atualização da lista.</div>') + '</div>';
+    html += '<div class="card span-5">' + blocoAtrasados(atrasados) + '</div>';
     html += '</div>';
 
-    if (ITENS_ATUAIS.length === 0) {
-      html += '<div class="empty-state rise" style="animation-delay:.24s">' +
-        '<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M6 10.5l2.5 2.5L14 7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-        'Nenhum produto precisa de reposição agora</div>';
-    } else {
-      const atrasados = ITENS_ATUAIS.filter((i) => i.urgencia === 'atrasado');
-      if (atrasados.length > 0) {
-        html += '<div class="info-banner rise" style="animation-delay:.22s; background:var(--alert-bg); border-color:rgba(220,38,38,0.25); color:var(--alert);">';
-        html += '<strong>' + atrasados.length + ' produto(s) com pedido atrasado:</strong><br>';
-        html += atrasados.slice(0, 8).map((i) => '· ' + escapeHtml(i.nome || i.sku) + ': ' + escapeHtml(i.mensagemUrgencia)).join('<br>');
-        if (atrasados.length > 8) html += '<br>… e mais ' + (atrasados.length - 8) + ' produto(s), veja na tabela abaixo.';
-        html += '</div>';
-      }
-
-      html += '<div class="table-scroll rise" style="animation-delay:.24s"><table><thead><tr>' +
-        '<th>Classe</th><th>SKU</th><th>Produto</th><th class="num">Estoque</th><th class="num">Vend. 90d</th>' +
-        '<th class="num">Vend. 30d</th><th class="num">Un./dia</th><th>Tendência</th><th class="num">Dias restantes</th>' +
-        '<th>Urgência</th><th class="num">Comprar</th><th class="num">Investimento</th>' +
-        '</tr></thead><tbody>';
-      ITENS_ATUAIS.forEach((i) => {
-        html += '<tr>' +
-          '<td><span class="classe-badge ' + i.classeABC + '">' + i.classeABC + '</span></td>' +
-          '<td class="sku">' + escapeHtml(i.sku) + '</td>' +
-          '<td class="produto" title="' + escapeHtml(i.nome) + '">' + escapeHtml(i.nome || '—') + '</td>' +
-          '<td class="num">' + i.estoqueAtual + '</td>' +
-          '<td class="num">' + i.vendidoUlt90d + '</td>' +
-          '<td class="num">' + i.vendidoUlt30d + '</td>' +
-          '<td class="num">' + i.velocidadeDiaria.toFixed(2) + '</td>' +
-          '<td>' + setaTendencia(i.tendencia) + '</td>' +
-          '<td class="num"><span class="diff-badge">' + i.diasDeEstoqueRestante + '</span></td>' +
-          '<td>' + badgeUrgencia(i) + '</td>' +
-          '<td class="num" style="font-weight:700;">' + i.quantidadeSugerida + '</td>' +
-          '<td class="num">' + formatarMoeda(i.investimentoLinha) + '</td>' +
-          '</tr>';
-      });
-      html += '</tbody></table></div>';
-    }
+    // tabela
+    const contar = (aba) => filtrar(itens, aba, true).length;
+    html += '<div class="card card-tabela rise" style="animation-delay:.1s">' +
+      '<div class="toolbar"><div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap">' +
+      '<div class="abas" id="abas">' +
+        aba('comprar', 'Comprar', contar('comprar')) + aba('transferir', 'Transferir', contar('transferir')) +
+        aba('atrasado', 'Atrasados', contar('atrasado')) + aba('todos', 'Com venda', contar('todos')) +
+      '</div>' +
+      '<div class="abas" id="abas-classe">' + ['todas', 'A', 'B', 'C'].map((c) => '<button data-c="' + c + '" class="' + (EST.classe === c ? 'on' : '') + '">' + (c === 'todas' ? 'ABC' : c) + '</button>').join('') + '</div>' +
+      '</div><div style="display:flex; gap:8px; align-items:center">' +
+      '<input class="busca" id="busca" placeholder="Buscar SKU ou produto" value="' + esc(EST.busca) + '">' +
+      '<button class="btn-export primary" onclick="exportarCSV()">Baixar CSV</button></div></div>' +
+      '<div id="tabela"></div></div>';
 
     document.getElementById('conteudo').innerHTML = html;
+
+    if (serie) {
+      const hoje = new Date();
+      const barras = serie.map((q, k) => {
+        const fim = new Date(hoje.getTime() - (serie.length - 1 - k) * 7 * 86400000);
+        const ini = new Date(fim.getTime() - 6 * 86400000);
+        const f = (d) => String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+        return { rotulo: f(ini), valor: q, destaque: k === serie.length - 1, tt: f(ini) + ' a ' + f(fim) + (k === serie.length - 1 ? ' · semana atual' : '') };
+      });
+      UI.graficoBarrasDia(document.getElementById('graf-semanas'), { barras, nomeAtual: 'Unidades', unidade: 'un', altura: 'auto' });
+    }
+
+    document.getElementById('abas').addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      EST.aba = b.dataset.aba; EST.limite = 50;
+      document.querySelectorAll('#abas button').forEach((x) => x.classList.toggle('on', x === b));
+      renderTabela(itens);
+    });
+    document.getElementById('abas-classe').addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      EST.classe = b.dataset.c; EST.limite = 50;
+      document.querySelectorAll('#abas-classe button').forEach((x) => x.classList.toggle('on', x === b));
+      renderTabela(itens);
+    });
+    document.getElementById('busca').addEventListener('input', (e) => { EST.busca = e.target.value; EST.limite = 50; renderTabela(itens); });
+    renderTabela(itens);
+  }
+
+  function aba(id, rot, n) {
+    return '<button data-aba="' + id + '" class="' + (EST.aba === id ? 'on' : '') + '">' + rot + ' <span class="n">' + n + '</span></button>';
+  }
+
+  function filtrar(itens, abaId, semBusca) {
+    const q = semBusca ? '' : EST.busca.trim().toLowerCase();
+    return itens.filter((i) => {
+      if (abaId === 'comprar' && !(i.quantidadeSugerida > 0 && i.acao !== 'transferir')) return false;
+      if (abaId === 'transferir' && !(i.quantidadeTransferir > 0)) return false;
+      if (abaId === 'atrasado' && !(i.acao !== 'nenhuma' && i.urgencia === 'atrasado')) return false;
+      if (abaId === 'todos' && !(i.vendidoUlt90d > 0)) return false;
+      if (!semBusca && EST.classe !== 'todas' && i.classeABC !== EST.classe) return false;
+      if (q && !(String(i.sku).toLowerCase().includes(q) || String(i.nome).toLowerCase().includes(q))) return false;
+      return true;
+    });
+  }
+
+  function blocoAtrasados(atrasados) {
+    let h = '<div class="cab-card" style="margin-bottom:4px"><div><div class="section-title">Mais urgentes</div>' +
+      '<div class="card-rodape" style="margin-top:2px">Classe A e B que acabam antes do fornecedor entregar</div></div></div>';
+    const top = atrasados.filter((i) => i.classeABC === 'A' || i.classeABC === 'B').slice(0, 6);
+    if (!top.length) return h + '<div class="tudo-certo"><span class="ic"><svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M4.5 10.5l3.5 3.5 7.5-8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Nenhum produto A ou B atrasado.</div>';
+    return h + '<ol class="ranking">' + top.map((i) =>
+      '<li title="' + esc(i.mensagemUrgencia) + '"><span class="fundo" style="width:0"></span>' +
+      '<span class="nome">' + esc(i.nome) + '<small>Classe ' + i.classeABC + ' · ' + (i.diasDeEstoqueRestante !== null && i.diasDeEstoqueRestante <= 0 ? 'já zerado no site' : 'acaba em ' + num(i.diasDeEstoqueRestante, 0) + ' dias') + '</small></span>' +
+      '<span class="num">' + (i.quantidadeTransferir ? '<span style="color:var(--ok)">↔ ' + i.quantidadeTransferir + '</span> ' : '') + (i.quantidadeSugerida ? '+' + i.quantidadeSugerida + ' un' : '') + '</span></li>').join('') + '</ol>';
+  }
+
+  // Mini barras de 13 semanas — mostra se o giro é constante ou se veio de um pico.
+  function miniSemanas(s) {
+    if (!s) return '<span style="color:var(--ink-faint)">—</span>';
+    const max = Math.max(...s, 1), w = 4, gap = 2, h = 22;
+    return '<svg width="' + (s.length * (w + gap)) + '" height="' + h + '" style="display:block">' + s.map((q, k) =>
+      '<rect x="' + k * (w + gap) + '" y="' + (h - Math.max(q ? 2 : 1, q / max * h)) + '" width="' + w + '" height="' + Math.max(q ? 2 : 1, q / max * h) + '" rx="1" fill="' + (q ? (k >= s.length - 4 ? '#ea6a12' : 'rgba(234,106,18,.45)') : 'var(--line-strong)') + '"/>').join('') + '</svg>';
+  }
+
+  function barraDias(i, alvo) {
+    const d = i.diasDeEstoqueRestante;
+    if (d === null || d === undefined) return '<span style="color:var(--ink-faint)">—</span>';
+    const pct = Math.max(0, Math.min(100, d / alvo * 100));
+    const cor = i.urgencia === 'atrasado' ? 'var(--alert)' : i.urgencia === 'comprar' ? 'var(--warn)' : 'var(--ok)';
+    return '<div style="display:flex; align-items:center; gap:8px; justify-content:flex-end"><span style="font-variant-numeric:tabular-nums; color:' + cor + '">' + (d <= 0 ? '0' : num(d, 0)) + 'd</span>' +
+      '<div class="taxa-trilho" style="width:54px; height:5px"><div class="cheio" style="width:' + pct + '%; background:' + cor + '"></div></div></div>';
+  }
+
+  function renderTabela(itens) {
+    const alvo = DADOS.parametros?.coberturaAlvoDias || 22;
+    const lista = filtrar(itens, EST.aba);
+    const vis = lista.slice(0, EST.limite);
+    if (!lista.length) {
+      document.getElementById('tabela').innerHTML = '<div class="empty-mini" style="padding:24px">Nada nesta visão.</div>';
+      return;
+    }
+    let h = '<div class="table-scroll"><table class="data-table"><thead><tr>' +
+      '<th>Produto</th><th>13 semanas</th><th class="num">Site</th><th class="num">Outros dep.</th><th class="num">Un./semana</th>' +
+      '<th class="num" title="Dias até acabar no site, comparado com a cobertura alvo">Dura</th><th>Confiança</th><th>Ação</th><th class="num">Investimento</th></tr></thead><tbody>';
+    for (const i of vis) {
+      const acao = i.acao === 'nenhuma' ? '<span style="color:var(--ink-faint)">—</span>' :
+        (i.quantidadeTransferir ? '<span class="pill ok">Transferir ' + i.quantidadeTransferir + '</span> ' : '') +
+        (i.quantidadeSugerida && i.acao !== 'transferir' ? '<span class="pill alert">Comprar ' + i.quantidadeSugerida + '</span>' : '');
+      const conf = '<span class="pill ' + (i.confianca === 'alta' ? 'ok' : i.confianca === 'baixa' ? 'alert' : '') + '" title="' + (i.pedidosUlt90d ?? '?') + ' pedido(s) em 90 dias' + (i.vendaAtipica ? ' · teve venda atípica (pedido grande isolado), desconsiderada no giro' : '') + '">' + TXT_CONF[i.confianca] + (i.vendaAtipica ? ' *' : '') + '</span>';
+      h += '<tr title="' + esc(i.mensagemUrgencia || '') + '">' +
+        '<td><div style="display:flex; gap:10px; align-items:center"><span class="classe-badge ' + i.classeABC + '">' + (i.classeABC === '—' ? '·' : i.classeABC) + '</span>' +
+          '<div style="min-width:0"><div style="max-width:340px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">' + esc(i.nome) + '</div>' +
+          '<div class="mono" style="font-size:11px; color:var(--ink-faint)">' + esc(i.sku) + ' · ' + num(i.vendidoUlt90d) + ' vendidos em 90d</div></div></div></td>' +
+        '<td>' + miniSemanas(i.vendasSemanais) + '</td>' +
+        '<td class="num">' + num(i.estoqueAtual) + '</td>' +
+        '<td class="num">' + (i.estoqueOutrosDepositos === null ? '—' : num(i.estoqueOutrosDepositos)) + '</td>' +
+        '<td class="num">' + num((i.velocidadeDiaria || 0) * 7, 1) + '</td>' +
+        '<td class="num">' + barraDias(i, alvo) + '</td>' +
+        '<td>' + conf + '</td><td style="white-space:nowrap">' + acao + '</td>' +
+        '<td class="num">' + (i.investimentoLinha ? moeda(i.investimentoLinha) : '—') + '</td></tr>';
+    }
+    h += '</tbody></table></div>';
+    if (lista.length > vis.length) h += '<button class="ver-mais" id="ver-mais">Mostrar mais (' + (lista.length - vis.length) + ' restantes)</button>';
+    document.getElementById('tabela').innerHTML = h;
+    const vm = document.getElementById('ver-mais');
+    if (vm) vm.addEventListener('click', () => { EST.limite += 100; renderTabela(itens); });
   }
 
   function exportarCSV() {
-    if (ITENS_ATUAIS.length === 0) return;
-
-    let csv = 'Classe;SKU;Produto;Estoque Atual;Vendido 90d;Vendido 30d;Un por dia;Tendencia;Dias Restantes;Urgencia;Comprar;Custo Unitario;Investimento\n';
-    ITENS_ATUAIS.forEach((i) => {
-      csv += [
-        i.classeABC, i.sku, (i.nome || '').replace(/;/g, ','), i.estoqueAtual, i.vendidoUlt90d, i.vendidoUlt30d,
-        i.velocidadeDiaria.toFixed(2), i.tendencia, i.diasDeEstoqueRestante, textoUrgencia(i.urgencia), i.quantidadeSugerida,
-        i.custoUnitario ?? '', i.investimentoLinha ?? '',
-      ].join(';') + '\n';
-    });
-
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
+    const lista = filtrar(itensNormalizados(), EST.aba);
+    const linhas = [['Classe', 'SKU', 'Produto', 'Estoque site', 'Outros depositos', 'Vendido 90d', 'Vendido 30d', 'Pedidos 90d', 'Un/dia', 'Dias restantes', 'Confianca', 'Acao', 'Transferir', 'Comprar', 'Custo unit', 'Investimento']];
+    for (const i of lista) {
+      linhas.push([i.classeABC, i.sku, i.nome, i.estoqueAtual, i.estoqueOutrosDepositos ?? '', i.vendidoUlt90d, i.vendidoUlt30d, i.pedidosUlt90d ?? '',
+        String(i.velocidadeDiaria).replace('.', ','), i.diasDeEstoqueRestante ?? '', TXT_CONF[i.confianca], TXT_ACAO[i.acao], i.quantidadeTransferir, i.quantidadeSugerida,
+        i.custoUnitario ? String(i.custoUnitario).replace('.', ',') : '', i.investimentoLinha ? String(i.investimentoLinha).replace('.', ',') : '']);
+    }
+    const csv = '﻿' + linhas.map((l) => l.map((c) => '"' + String(c ?? '').replace(/"/g, '""') + '"').join(';')).join('\n');
     const a = document.createElement('a');
-    const hoje = new Date().toISOString().slice(0, 10);
-    a.href = url;
-    a.download = 'lista-de-compras-' + hoje + '.csv';
-    document.body.appendChild(a);
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'lista-compras-' + EST.aba + '-' + new Date().toISOString().slice(0, 10) + '.csv';
     a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
   }
 
   verificarAcesso(carregar);

@@ -20,6 +20,17 @@
 //   verificador de estoque), não o estoque total da empresa.
 // - Produtos "pai" com variação (formato V) são ignorados — quem entra na
 //   conta são as variações filhas, que têm SKU e estoque próprios.
+// - Kits (formato E) são abertos nas peças: vender 1 kit conta como venda de
+//   cada componente. O kit em si não entra na lista (não se compra kit, se
+//   compra a peça).
+// - Estoque em outros depósitos (Galpão, Reserva, lojas) é mostrado à parte:
+//   o que falta no site sai primeiro de lá ("transferir") e só o resto vira
+//   compra. Antes a lista mandava comprar o que já estava parado no Galpão.
+// - Venda atípica: se um único pedido for mais da metade do vendido nos
+//   últimos 30 dias, ele não puxa o giro pra cima (um cliente comprando 10
+//   de uma vez não significa que o produto passou a vender 3x mais).
+// - Confiança: quanto menos pedidos no período, menos confiável a previsão
+//   (alta >= 6 pedidos em 90 dias, média 3-5, baixa 1-2).
 
 require('dotenv').config();
 const { getBlingAccessToken } = require('../lib/tokens');
@@ -53,7 +64,7 @@ async function getProdutosAtivos(token) {
 
     for (const item of dados) {
       if (item.codigo && item.formato !== 'V') {
-        produtos[item.id] = { codigo: item.codigo, nome: item.nome, precoCusto: item.precoCusto || 0 };
+        produtos[item.id] = { id: item.id, codigo: item.codigo, nome: item.nome, precoCusto: item.precoCusto || 0, formato: item.formato };
       }
     }
 
@@ -63,10 +74,34 @@ async function getProdutosAtivos(token) {
   return produtos;
 }
 
+// ===== 1b. COMPOSIÇÃO DOS KITS =====
+// { codigoKit -> [{ codigo, qtd }] } — uma chamada por kit (são poucos).
+async function getComposicaoKits(token, produtos) {
+  const porId = {};
+  for (const p of Object.values(produtos)) porId[p.id] = p.codigo;
+  const kits = {};
+  for (const p of Object.values(produtos)) {
+    if (p.formato !== 'E') continue;
+    try {
+      const resp = await blingGet(`https://api.bling.com.br/Api/v3/produtos/${p.id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const comps = resp.data.data?.estrutura?.componentes || [];
+      kits[p.codigo] = comps
+        .map((c) => ({ codigo: porId[c.produto?.id] || c.produto?.codigo, qtd: Number(c.quantidade) || 1 }))
+        .filter((c) => c.codigo);
+    } catch (err) {
+      console.log(`Aviso: não deu pra ler a composição do kit ${p.codigo} (${err.response?.status || err.message}).`);
+    }
+  }
+  return kits;
+}
+
 // ===== 2. ESTOQUE ATUAL (depósito SITE/ML) =====
-// { codigo -> saldoAtual }
+// { codigo -> saldoAtual } e { codigo -> soma positiva dos outros depósitos }
 async function getEstoqueAtual(token, produtos) {
   const estoque = {};
+  const outros = {};
   const ids = Object.keys(produtos);
   const TAMANHO_LOTE = 50;
 
@@ -82,10 +117,15 @@ async function getEstoqueAtual(token, produtos) {
       const depositoSite = item.depositos?.find((d) => String(d.id) === String(BLING_DEPOSITO_ID));
       const saldo = depositoSite?.saldoVirtual ?? depositoSite?.saldoFisico;
       if (codigo && saldo !== undefined) estoque[codigo] = saldo;
+      if (codigo) {
+        outros[codigo] = (item.depositos || [])
+          .filter((d) => String(d.id) !== String(BLING_DEPOSITO_ID))
+          .reduce((soma, d) => soma + Math.max(0, d.saldoFisico ?? d.saldoVirtual ?? 0), 0);
+      }
     }
   }
 
-  return estoque;
+  return { estoque, outros };
 }
 
 // ===== 3. PEDIDOS DE VENDA — SÓ CANAIS DE E-COMMERCE (últimos 90 dias) =====
@@ -119,11 +159,23 @@ async function getPedidosVendas(token) {
 }
 
 // ===== 4. VENDA POR SKU (busca o detalhe de cada pedido pra pegar os itens) =====
-// { codigo -> { qtd90, qtd30, receita90 } }
-async function getVendasPorSku(token, pedidos) {
+// { codigo -> { qtd90, qtd30, receita90, pedidos90, maiorLinha30, semanas[13] } }
+// semanas[12] = semana mais recente.
+const SEMANAS = 13;
+async function getVendasPorSku(token, pedidos, kits) {
   const vendas = {};
   const agora = Date.now();
   const limite30 = agora - JANELA_RECENTE_DIAS * 24 * 60 * 60 * 1000;
+  const registrar = (codigo, qtd, receita, dataPedido, dentroDe30, pedidoId) => {
+    if (!vendas[codigo]) vendas[codigo] = { qtd90: 0, qtd30: 0, receita90: 0, pedidos: new Set(), maiorLinha30: 0, semanas: new Array(SEMANAS).fill(0) };
+    const v = vendas[codigo];
+    v.qtd90 += qtd;
+    v.receita90 += receita;
+    v.pedidos.add(pedidoId);
+    if (dentroDe30) { v.qtd30 += qtd; v.maiorLinha30 = Math.max(v.maiorLinha30, qtd); }
+    const semana = SEMANAS - 1 - Math.floor((agora - dataPedido) / (7 * 86400000));
+    if (semana >= 0 && semana < SEMANAS) v.semanas[semana] += qtd;
+  };
 
   let processados = 0;
   for (const pedido of pedidos) {
@@ -138,17 +190,26 @@ async function getVendasPorSku(token, pedidos) {
       continue;
     }
 
-    const dataPedido = new Date(pedido.data).getTime();
+    const dataPedido = new Date(pedido.data + 'T12:00:00-03:00').getTime();
     const dentroDe30 = dataPedido >= limite30;
 
     for (const item of detalhe.itens || []) {
       const codigo = item.codigo;
       if (!codigo) continue;
 
-      if (!vendas[codigo]) vendas[codigo] = { qtd90: 0, qtd30: 0, receita90: 0 };
-      vendas[codigo].qtd90 += item.quantidade;
-      vendas[codigo].receita90 += item.quantidade * item.valor;
-      if (dentroDe30) vendas[codigo].qtd30 += item.quantidade;
+      const qtd = Number(item.quantidade) || 0;
+      const receita = qtd * (Number(item.valor) || 0);
+      const componentes = kits[codigo];
+      if (componentes && componentes.length) {
+        // Kit: a saída é de cada peça. A receita é rateada pela quantidade
+        // de peças (aproximação — o Bling não guarda o preço por peça no kit).
+        const totalPecas = componentes.reduce((s, c) => s + c.qtd, 0) || 1;
+        for (const c of componentes) {
+          registrar(c.codigo, qtd * c.qtd, receita * (c.qtd / totalPecas), dataPedido, dentroDe30, pedido.id);
+        }
+      } else {
+        registrar(codigo, qtd, receita, dataPedido, dentroDe30, pedido.id);
+      }
     }
 
     processados++;
@@ -223,16 +284,23 @@ function calcularUrgencia(diasDeEstoqueRestante) {
 }
 
 // ===== 6. MONTAGEM DA LISTA =====
-function montarLista(produtos, estoqueAtual, vendas) {
-  const itens = Object.values(produtos).map(({ codigo, nome, precoCusto }) => {
+function montarLista(produtos, estoqueAtual, outrosDepositos, vendas) {
+  const itens = Object.values(produtos).filter((p) => p.formato !== 'E').map(({ codigo, nome, precoCusto }) => {
     const estoque = estoqueAtual[codigo] ?? 0;
-    const v = vendas[codigo] || { qtd90: 0, qtd30: 0, receita90: 0 };
+    const outros = outrosDepositos[codigo] ?? 0;
+    const v = vendas[codigo] || { qtd90: 0, qtd30: 0, receita90: 0, pedidos: new Set(), maiorLinha30: 0, semanas: null };
+    const pedidos90 = v.pedidos.size;
+
+    // Venda atípica: um pedido sozinho com mais da metade do mês não define o giro.
+    const vendaAtipica = v.qtd30 >= 4 && v.maiorLinha30 > v.qtd30 * 0.5;
+    const qtd30Ajustada = vendaAtipica ? v.qtd30 - v.maiorLinha30 : v.qtd30;
 
     const velocidade90 = v.qtd90 / JANELA_DIAS;
-    const velocidade30 = v.qtd30 / JANELA_RECENTE_DIAS;
+    const velocidade30 = qtd30Ajustada / JANELA_RECENTE_DIAS;
     // usa a maior das duas — subestimar velocidade é o erro mais caro aqui
     // (gera furo); superestimar só sobra estoque.
     const velocidadeConsiderada = Math.max(velocidade90, velocidade30);
+    const confianca = pedidos90 >= 6 ? 'alta' : pedidos90 >= 3 ? 'media' : pedidos90 > 0 ? 'baixa' : 'sem_dado';
 
     let tendencia = 'estável';
     if (velocidade90 > 0) {
@@ -243,10 +311,15 @@ function montarLista(produtos, estoqueAtual, vendas) {
     }
 
     const diasDeEstoqueRestante = velocidadeConsiderada > 0 ? estoque / velocidadeConsiderada : null;
-    const precisaComprar = diasDeEstoqueRestante !== null && diasDeEstoqueRestante <= COBERTURA_ALVO_DIAS;
-    const quantidadeSugerida = precisaComprar
-      ? Math.max(0, Math.ceil(velocidadeConsiderada * COBERTURA_ALVO_DIAS - estoque))
-      : 0;
+    const precisaRepor = diasDeEstoqueRestante !== null && diasDeEstoqueRestante <= COBERTURA_ALVO_DIAS;
+    const necessidade = precisaRepor ? Math.max(0, Math.ceil(velocidadeConsiderada * COBERTURA_ALVO_DIAS - Math.max(estoque, 0))) : 0;
+    // O que falta sai primeiro dos outros depósitos; só o resto é compra.
+    const quantidadeTransferir = Math.min(necessidade, Math.floor(outros));
+    const quantidadeSugerida = necessidade - quantidadeTransferir;
+    const precisaComprar = quantidadeSugerida > 0;
+    const acao = !precisaRepor || necessidade === 0 ? 'nenhuma'
+      : quantidadeSugerida === 0 ? 'transferir'
+      : quantidadeTransferir > 0 ? 'transferir_e_comprar' : 'comprar';
 
     const { urgencia, mensagemUrgencia } = calcularUrgencia(diasDeEstoqueRestante);
 
@@ -254,7 +327,12 @@ function montarLista(produtos, estoqueAtual, vendas) {
       sku: codigo,
       nome,
       estoqueAtual: estoque,
+      estoqueOutrosDepositos: outros,
       vendidoUlt90d: v.qtd90,
+      pedidosUlt90d: pedidos90,
+      confianca,
+      vendaAtipica,
+      vendasSemanais: v.semanas && v.qtd90 > 0 ? v.semanas : undefined,
       vendidoUlt30d: v.qtd30,
       velocidadeDiaria: Math.round(velocidadeConsiderada * 100) / 100,
       tendencia,
@@ -262,6 +340,8 @@ function montarLista(produtos, estoqueAtual, vendas) {
       urgencia,
       mensagemUrgencia,
       precisaComprar,
+      acao,
+      quantidadeTransferir,
       quantidadeSugerida,
       custoUnitario: precoCusto || null,
       investimentoLinha: precoCusto ? Math.round(quantidadeSugerida * precoCusto * 100) / 100 : null,
@@ -273,7 +353,8 @@ function montarLista(produtos, estoqueAtual, vendas) {
 
   const ordemUrgencia = { atrasado: 0, comprar: 1, ok: 2, sem_dado: 3 };
   itens.sort((a, b) => {
-    if (a.precisaComprar !== b.precisaComprar) return a.precisaComprar ? -1 : 1;
+    const repA = a.acao !== 'nenhuma', repB = b.acao !== 'nenhuma';
+    if (repA !== repB) return repA ? -1 : 1;
     if (ordemUrgencia[a.urgencia] !== ordemUrgencia[b.urgencia]) return ordemUrgencia[a.urgencia] - ordemUrgencia[b.urgencia];
     const ordemClasse = { A: 0, B: 1, C: 2, '—': 3 };
     if (ordemClasse[a.classeABC] !== ordemClasse[b.classeABC]) return ordemClasse[a.classeABC] - ordemClasse[b.classeABC];
@@ -285,6 +366,14 @@ function montarLista(produtos, estoqueAtual, vendas) {
 
 async function salvar(itens, totalPedidosAnalisados) {
   const paraComprar = itens.filter((i) => i.precisaComprar);
+  const paraTransferir = itens.filter((i) => i.quantidadeTransferir > 0);
+  const vendasSemanaisTotal = new Array(SEMANAS).fill(0);
+  for (const i of itens) (i.vendasSemanais || []).forEach((q, k) => { vendasSemanaisTotal[k] += q; });
+  const investimentoPorClasse = {};
+  for (const i of paraComprar) {
+    if (i.investimentoLinha === null) continue;
+    investimentoPorClasse[i.classeABC] = Math.round(((investimentoPorClasse[i.classeABC] || 0) + i.investimentoLinha) * 100) / 100;
+  }
   const comCusto = paraComprar.filter((i) => i.investimentoLinha !== null);
   const atrasados = itens.filter((i) => i.urgencia === 'atrasado');
 
@@ -296,13 +385,23 @@ async function salvar(itens, totalPedidosAnalisados) {
       coberturaAlvoDias: COBERTURA_ALVO_DIAS,
       janelaAnaliseDias: JANELA_DIAS,
       janelaRecenteDias: JANELA_RECENTE_DIAS,
-      canalConsiderado: 'E-commerce (Mercado Livre + Nuvemshop + Shopee)',
+      canalConsiderado: 'E-commerce (Mercado Livre + Nuvemshop + Shopee + TikTok Shop)',
       criterioABC: 'faturamento',
     },
     resumo: {
       totalProdutosAnalisados: itens.length,
       totalPedidosAnalisados,
       totalParaComprar: paraComprar.length,
+      totalParaTransferir: paraTransferir.length,
+      unidadesParaTransferir: paraTransferir.reduce((s, i) => s + i.quantidadeTransferir, 0),
+      unidadesParaComprar: paraComprar.reduce((s, i) => s + i.quantidadeSugerida, 0),
+      investimentoPorClasse,
+      vendasSemanaisTotal,
+      confiancaParaComprar: {
+        alta: paraComprar.filter((i) => i.confianca === 'alta').length,
+        media: paraComprar.filter((i) => i.confianca === 'media').length,
+        baixa: paraComprar.filter((i) => i.confianca === 'baixa').length,
+      },
       totalAtrasados: atrasados.length,
       classeA_paraComprar: paraComprar.filter((i) => i.classeABC === 'A').length,
       classeB_paraComprar: paraComprar.filter((i) => i.classeABC === 'B').length,
@@ -325,17 +424,23 @@ async function main() {
   console.log(`${Object.keys(produtos).length} produtos ativos.`);
 
   console.log('Buscando estoque atual...');
-  const estoqueAtual = await getEstoqueAtual(token, produtos);
+  const { estoque: estoqueAtual, outros: outrosDepositos } = await getEstoqueAtual(token, produtos);
+
+  console.log('Lendo a composição dos kits...');
+  const kits = await getComposicaoKits(token, produtos);
+  console.log(`${Object.keys(kits).length} kit(s) abertos nas peças.`);
 
   console.log('Buscando pedidos de venda (todos os canais) dos últimos 90 dias...');
   const pedidos = await getPedidosVendas(token);
   console.log(`${pedidos.length} pedido(s) não cancelado(s) encontrado(s). Buscando itens de cada um...`);
 
-  const vendas = await getVendasPorSku(token, pedidos);
+  const vendas = await getVendasPorSku(token, pedidos, kits);
 
-  const itens = montarLista(produtos, estoqueAtual, vendas);
+  const itens = montarLista(produtos, estoqueAtual, outrosDepositos, vendas);
   await salvar(itens, pedidos.length);
 }
+
+module.exports = { montarLista };
 
 if (require.main === module) {
   main().catch((err) => {

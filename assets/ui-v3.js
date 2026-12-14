@@ -244,6 +244,7 @@ const UI = (() => {
       // altura 'auto' = ocupa o espaço que sobrar no card (card em flex coluna)
       const W = box.clientWidth, H = cfg.altura === 'auto' ? Math.max(220, box.clientHeight) : 250, base = H - 28, topo = 16, gut = 62;
       const bs = cfg.barras;
+      const fmtV = (v, eixo) => cfg.unidade ? num(v) + (eixo ? '' : ' ' + cfg.unidade) : eixo ? (v ? moedaCurta(v) : 'R$ 0') : moeda(v);
       const maxDado = Math.max(...bs.map((b) => Math.max(b.valor || 0, b.fantasma || 0)), 1);
       const { topo: yMax, passos } = escalaY(maxDado);
       const passo = (W - gut) / bs.length;
@@ -252,7 +253,7 @@ const UI = (() => {
       let s = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">';
       passos.forEach((v) => {
         s += '<line class="grade" x1="' + gut + '" x2="' + W + '" y1="' + y(v) + '" y2="' + y(v) + '"/>' +
-          '<text class="eixo" x="' + (gut - 10) + '" y="' + (y(v) + 3.5) + '" text-anchor="end">' + (v ? moedaCurta(v) : 'R$ 0') + '</text>';
+          '<text class="eixo" x="' + (gut - 10) + '" y="' + (y(v) + 3.5) + '" text-anchor="end">' + fmtV(v, true) + '</text>';
       });
       const pathBarra = (x, w, alt) => {
         const r = Math.min(4, w / 2, alt);
@@ -286,9 +287,9 @@ const UI = (() => {
         const barra = svg.querySelector('.barra[data-i="' + i + '"]:not(.fantasma)');
         if (barra) barra.classList.add('ativa');
         tip.innerHTML = '<span class="t">' + esc(b.tt) + '</span>' +
-          '<div class="linha-tt"><span><i style="background:#ea6a12"></i>' + esc(cfg.nomeAtual) + '</span><b>' + moeda(b.valor || 0) + '</b></div>' +
+          '<div class="linha-tt"><span><i style="background:#ea6a12"></i>' + esc(cfg.nomeAtual) + '</span><b>' + fmtV(b.valor || 0) + '</b></div>' +
           (b.pedidos !== undefined ? '<div class="linha-tt"><span>Pedidos</span><b>' + b.pedidos + '</b></div>' : '') +
-          (b.fantasma !== undefined ? '<div class="linha-tt"><span><i style="background:var(--ink-faint); opacity:.5"></i>' + esc(cfg.nomeAnterior) + '</span><b>' + moeda(b.fantasma || 0) + '</b></div>' : '');
+          (b.fantasma !== undefined ? '<div class="linha-tt"><span><i style="background:var(--ink-faint); opacity:.5"></i>' + esc(cfg.nomeAnterior) + '</span><b>' + fmtV(b.fantasma || 0) + '</b></div>' : '');
         const r = svg.getBoundingClientRect();
         posicionarTooltip(tip, r, gut + i * passo + passo / 2, y(Math.max(b.valor || 0, b.fantasma || 0)) - 6);
       });
