@@ -54,6 +54,10 @@
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 3.5l7.5 13h-15L10 3.5z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8.5v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="15" r="0.9" fill="currentColor"/></svg>
         Furos de Estoque
       </a>
+      <a href="painel-caixa-preta.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><rect x="3" y="4" width="14" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M6 12.5l2.5-3 2 2 3.5-4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Caixa-Preta do Estoque
+      </a>
       <a href="perguntas-ml.html">
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M3 4h14v9H8l-3.5 3V13H3V4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 8h6M7 10.5h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
         Perguntas ML
@@ -121,6 +125,11 @@
           <h3>Furos de Estoque <span class="status-badge warn">Alerta, não corrige</span></h3>
           <p>Observa o saldo do Bling e avisa (WhatsApp/e-mail) quando um produto fica negativo pela primeira vez — ou seja, já vendeu mais do que tinha de verdade. Não mexe em nada sozinho: é um aviso pra você conferir o estoque físico e ajustar direto no Bling. Só avisa uma vez por produto, não fica repetindo.</p>
           <p class="cadencia">Roda junto com o verificador de estoque.</p>
+        </div>
+        <div class="info-card">
+          <h3>Caixa-Preta do Estoque <span class="status-badge warn">Alerta, não corrige</span></h3>
+          <p><b>O que faz:</b> a cada 5 min compara o saldo do Bling (depósito SITE/ML) com a checagem anterior e procura o motivo de cada mudança: pedido de venda explica saída; pedido cancelado (nosso cancelamento automático ou manual) ou nota fiscal de entrada explica entrada. Kits são abertos nos componentes, e cada pedido/nota só explica a quantidade dele uma vez.</p>
+          <p><b>O que previne:</b> entrada de estoque sem motivo (ajuste manual errado, transferência entre depósitos, pedido excluído) — é estoque que talvez não exista e vira furo na próxima venda. Fica 1 checagem procurando o motivo; se não achar, avisa no Telegram.</p>
         </div>
         <div class="info-card">
           <h3>Lista de Compras <span class="status-badge ok">Automático</span></h3>

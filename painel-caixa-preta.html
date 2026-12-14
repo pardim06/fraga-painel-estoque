@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caixa-Preta do Estoque · Fraga Bike Shop</title>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="stylesheet" href="assets/estilo.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/supabase-auth.js"></script>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a href="index.html" class="sidebar-logo">
+      <img src="assets/logo-fraga.png" alt="Fraga Bike Shop">
+      <div>
+        <div class="name">Fraga Bike Shop</div>
+        <div class="tag">Sistema Interno</div>
+      </div>
+    </a>
+
+    <div class="sidebar-label">Módulos</div>
+    <nav class="sidebar-nav">
+      <a href="index.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M3 9.5L10 3l7 6.5M5 8.2V17h4v-5h2v5h4V8.2" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+        Início
+      </a>
+      <a href="dashboard.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><rect x="2" y="10" width="4" height="8" rx="1" stroke="currentColor" stroke-width="1.6"/><rect x="8" y="5" width="4" height="13" rx="1" stroke="currentColor" stroke-width="1.6"/><rect x="14" y="2" width="4" height="16" rx="1" stroke="currentColor" stroke-width="1.6"/></svg>
+        Dashboard
+      </a>
+      <a href="painel-comercial.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M3 16.5h14M5 16.5V10m4.5 6.5V6.5m4.5 10V4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Painel Comercial
+      </a>
+      <a href="painel-estoque.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M5.5 7h9l1 10.5a1 1 0 01-1 1.1H5.5a1 1 0 01-1-1.1L5.5 7z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 7V5.5a2.5 2.5 0 015 0V7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        Estoque Mercado Livre
+      </a>
+      <a href="painel-nuvemshop.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M3 6l7-3.5L17 6v8l-7 3.5L3 14V6z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M3 6l7 3.5L17 6M10 9.5V17.5" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        Estoque Nuvemshop
+      </a>
+      <a href="painel-shopee.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M5 8h10l.8 8.5a1.3 1.3 0 01-1.3 1.5H5.5a1.3 1.3 0 01-1.3-1.5L5 8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 8a3 3 0 016 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M8 12.2c.5.6 1.1.9 2 .9s1.5-.3 2-.9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Estoque Shopee
+      </a>
+      <a href="painel-cancelamento.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><path d="M7.3 7.3l5.4 5.4M12.7 7.3l-5.4 5.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        Cancelamento de Pedidos
+      </a>
+      <a href="painel-furos.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 3.5l7.5 13h-15L10 3.5z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8.5v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="15" r="0.9" fill="currentColor"/></svg>
+        Furos de Estoque
+      </a>
+      <a href="painel-caixa-preta.html" class="active">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><rect x="3" y="4" width="14" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M6 12.5l2.5-3 2 2 3.5-4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Caixa-Preta do Estoque
+      </a>
+      <a href="perguntas-ml.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M3 4h14v9H8l-3.5 3V13H3V4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 8h6M7 10.5h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        Perguntas ML
+      </a>
+      <a href="lista-compras.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M5 3h10v14l-5-2.5L5 17V3z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 7h5M7.5 10h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        Lista de Compras
+      </a>
+      <a href="reputacao-ml.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 2l1.9 4.6 5 .4-3.8 3.3 1.2 4.9L10 12.7l-4.3 2.5 1.2-4.9L3.1 7l5-.4L10 2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        Reputação ML
+      </a>
+      <a href="saude-anuncios.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 17.5s-6.5-3.9-6.5-8.9A3.6 3.6 0 0110 6.1a3.6 3.6 0 016.5 2.5c0 5-6.5 8.9-6.5 8.9z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        Saúde dos Anúncios
+      </a>
+      <a href="medidas.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 2.5l6 2.2v4.8c0 4.3-2.6 7.6-6 8.5-3.4-.9-6-4.2-6-8.5V4.7l6-2.2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.3 10l2 2 3.4-3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Medidas
+      </a>
+      <a href="buybox.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="3.6" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="0.9" fill="currentColor"/></svg>
+        Buy Box
+      </a>
+      <a href="assistente-ia.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M3 4h14v9H8l-3.5 3V13H3V4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 8.2l1.2 1.2 3-3.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Assistente IA
+      </a>
+      <a href="como-funciona.html">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><path d="M10 9v4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="6.6" r="0.95" fill="currentColor"/></svg>
+        Como Funciona
+      </a>
+    </nav>
+
+    <div class="sidebar-foot">Painel interno<br>Fraga Bike Shop</div>
+  </aside>
+
+  <main class="content">
+    <div class="page-head rise">
+      <div>
+        <h1>Caixa-Preta do Estoque</h1>
+        <div class="subtitle">Fraga Bike Shop · Toda mudança de saldo no depósito SITE/ML e o motivo dela</div>
+      </div>
+      <div class="badge-live"><span class="dot"></span> Atualiza a cada 5min</div>
+    </div>
+
+    <div id="conteudo"></div>
+
+    <footer>Painel interno · Só leitura: nada aqui altera o estoque. A cada 5 minutos o sistema compara o saldo do Bling (depósito 1 - SITE/ML) com a checagem anterior e procura o motivo de cada mudança: pedido de venda (saída), pedido cancelado ou nota fiscal de entrada (entrada). Kits são abertos nos componentes. O que fica sem motivo por 2 checagens seguidas é avisado no Telegram — entrada sem motivo é estoque que talvez não exista e vira furo na próxima venda.</footer>
+  </main>
+</div>
+
+<script>
+  function escapeHtml(texto) {
+    const div = document.createElement('div');
+    div.textContent = texto ?? '';
+    return div.innerHTML;
+  }
+
+  function formatarData(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    return d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  }
+
+  let DADOS = null;
+  let FILTRO = 'inexplicado';
+
+  async function carregar() {
+    document.getElementById('conteudo').innerHTML = '<div class="loading-state">Carregando…</div>';
+    try {
+      DADOS = await buscarDados('caixa-preta.json');
+      if (!DADOS) throw new Error('sem dados');
+      render();
+    } catch (err) {
+      document.getElementById('conteudo').innerHTML =
+        '<div class="error-state">Ainda sem dados. A caixa-preta tira a primeira foto do estoque na próxima execução do verificador e começa a registrar a partir da seguinte (~10 min).' +
+        '<span class="detail">' + escapeHtml(err.message) + '</span></div>';
+    }
+  }
+
+  function filtrar(f) { FILTRO = f; render(); }
+
+  const ROTULO_STATUS = {
+    explicado: '<span class="status-badge ok">Explicado</span>',
+    aguardando: '<span class="status-badge warn">Procurando motivo</span>',
+    inexplicado: '<span class="status-badge alert">Sem explicação</span>',
+  };
+
+  function render() {
+    const { atualizadoEm, resumo = {}, movimentos = [] } = DADOS;
+    const total = resumo.movimentos7d || 0;
+    const pct = total ? Math.round(100 * (resumo.explicados7d || 0) / total) : 100;
+
+    const ICONE_MOV = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M4 7h11l-3-3M16 13H5l3 3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const ICONE_OK = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 10.2l2.3 2.3L13.8 7.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const ICONE_ENTRA = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M10 16V4M4 10l6-6 6 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const ICONE_SAI = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><path d="M10 4v12M4 10l6 6 6-6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+    const ei = resumo.entradasInexplicadas7d || 0;
+    const si = resumo.saidasInexplicadas7d || 0;
+    let html = '<div class="kpi-grid rise">';
+    html += '<div class="kpi-card"><div class="icon-wrap">' + ICONE_MOV + '</div><div class="lbl">Movimentações (7 dias)</div><div class="val">' + total + '</div></div>';
+    html += '<div class="kpi-card' + (pct >= 95 ? ' ok' : '') + '"><div class="icon-wrap">' + ICONE_OK + '</div><div class="lbl">Com motivo encontrado</div><div class="val">' + pct + '%</div></div>';
+    html += '<div class="kpi-card' + (ei > 0 ? ' alert' : ' ok') + '"><div class="icon-wrap">' + ICONE_ENTRA + '</div><div class="lbl">Entradas sem explicação</div><div class="val">' + ei + '</div></div>';
+    html += '<div class="kpi-card' + (si > 0 ? ' alert' : '') + '"><div class="icon-wrap">' + ICONE_SAI + '</div><div class="lbl">Saídas sem explicação</div><div class="val">' + si + '</div></div>';
+    html += '</div>';
+
+    const origens = Object.entries(resumo.porOrigem || {}).sort((a, b) => b[1] - a[1]);
+    if (origens.length) {
+      html += '<div class="rise" style="margin-top:14px; color:var(--ink-dim); font-size:13px;">Origem das unidades movimentadas (7 dias): ' +
+        origens.map(([o, q]) => '<b style="color:var(--ink)">' + escapeHtml(o) + '</b> ' + q).join(' · ') + '</div>';
+    }
+
+    const filtros = { inexplicado: 'Sem explicação', entrada: 'Entradas', saida: 'Saídas', todos: 'Todas' };
+    const lista = movimentos.filter((m) =>
+      FILTRO === 'todos' ? true :
+      FILTRO === 'inexplicado' ? m.status !== 'explicado' :
+      FILTRO === 'entrada' ? m.delta > 0 : m.delta < 0);
+
+    html += '<div class="section-header rise" style="margin-top:20px;"><div class="section-title">Movimentações <span class="count-chip' + (FILTRO === 'inexplicado' && lista.length ? ' alert' : '') + '">' + lista.length + '</span></div>' +
+      '<div style="display:flex; gap:6px; flex-wrap:wrap;">' +
+      Object.entries(filtros).map(([k, v]) => '<button class="btn-export' + (k === FILTRO ? ' primary' : '') + '" onclick="filtrar(\'' + k + '\')">' + v + '</button>').join('') +
+      '</div></div>';
+
+    if (!lista.length) {
+      html += '<div class="empty-state rise">' + (FILTRO === 'inexplicado' ? 'Nenhuma movimentação sem explicação — tudo bate' : 'Nada por aqui ainda') + '</div>';
+    } else {
+      html += '<div class="table-scroll rise"><table><thead><tr><th>Quando</th><th>Produto</th><th>SKU</th><th>Saldo</th><th>Motivo encontrado</th><th>Status</th></tr></thead><tbody>';
+      lista.slice(0, 300).forEach((m) => {
+        const cor = m.delta > 0 ? 'var(--ok)' : 'var(--alert)';
+        const motivos = (m.explicacoes || []).map((e) => escapeHtml(e.ref) + ' <span style="color:var(--ink-faint)">(' + escapeHtml(e.origem) + ', ' + e.qtd + ' un)</span>');
+        if (m.inexplicado > 0) motivos.push('<span style="color:var(--alert)">' + m.inexplicado + ' un sem motivo</span>');
+        html += '<tr>' +
+          '<td>' + formatarData(m.em) + '</td>' +
+          '<td class="produto" style="max-width:300px" title="' + escapeHtml(m.nome) + '">' + escapeHtml(m.nome || 'sem nome') + '</td>' +
+          '<td>' + escapeHtml(m.sku) + '</td>' +
+          '<td style="white-space:nowrap">' + m.antes + ' → ' + m.depois + ' <b style="color:' + cor + '">(' + (m.delta > 0 ? '+' : '') + m.delta + ')</b></td>' +
+          '<td style="max-width:360px">' + motivos.join('<br>') + '</td>' +
+          '<td>' + (ROTULO_STATUS[m.status] || '') + '</td>' +
+          '</tr>';
+      });
+      html += '</tbody></table></div>';
+    }
+
+    html += '<div class="updated-at rise" style="margin-top:16px; border-top:none; padding-top:0;">Última verificação: ' + formatarData(atualizadoEm) + '</div>';
+    document.getElementById('conteudo').innerHTML = html;
+  }
+
+  verificarAcesso(carregar);
+</script>
+</body>
+</html>

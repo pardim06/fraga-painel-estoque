@@ -18,6 +18,7 @@ const { getEstoqueBling } = require('./lib/bling-estoque');
 const { enviarNotificacao } = require('./lib/notificar');
 const { rodarVerificacaoNuvemshop } = require('./scripts/verificador-estoque-nuvemshop-bling');
 const { rodarVigiaFuro } = require('./scripts/vigia-furo-estoque');
+const { rodarCaixaPreta } = require('./scripts/caixa-preta-estoque');
 const { publicarDados, buscarDadosPublicados, incrementarHistoricoMensal } = require('./lib/supabase-publicar');
 const { publicarFaturamentoLive } = require('./lib/faturamento-live');
 
@@ -444,6 +445,14 @@ async function main() {
     await rodarVigiaFuro(estoqueBling);
   } catch (err) {
     console.error('Erro no vigia de furo de estoque:', err.response?.data || err.message);
+  }
+
+  // Caixa-preta: toda mudança de saldo no Bling precisa de um motivo
+  // (pedido, cancelamento, nota de entrada). Sem motivo → alerta. Só lê.
+  try {
+    await rodarCaixaPreta(blingToken, estoqueBling);
+  } catch (err) {
+    console.error('Erro na caixa-preta do estoque:', err.response?.data || err.message);
   }
 }
 
