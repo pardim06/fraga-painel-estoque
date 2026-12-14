@@ -5,55 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Painel Comercial · Fraga Bike Shop</title>
 <link rel="icon" type="image/png" href="assets/favicon.png">
-<link rel="stylesheet" href="assets/estilo.css?v=202612141617">
-<style>
-  .metrica-card {
-    background: var(--bg-panel);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 18px 20px;
-  }
-  /* ---- KPIs grandes (só nessa página) ---- */
-  .kpi-grid.kpi-hero .kpi-card {
-    padding: 22px 24px 20px;
-  }
-
-  /* ---- gráfico de linha (faturamento ao longo do mês) ---- */
-  .line-chart-wrap { width: 100%; overflow-x: auto; position: relative; }
-  .line-chart-wrap svg { width: 100%; aspect-ratio: 760 / 220; min-width: 480px; display: block; touch-action: none; }
-  .line-chart-wrap .linha-area { fill: url(#gradFaturamento); }
-  .line-chart-wrap .linha-trace { fill: none; stroke: var(--ok); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(52,211,153,0.45)); }
-  .line-chart-wrap .linha-ponto { fill: var(--ok); }
-  .line-chart-wrap .linha-ponto-hover { fill: var(--ok); stroke: var(--bg-panel); stroke-width: 2; transition: opacity .1s; filter: drop-shadow(0 0 5px rgba(52,211,153,0.6)); }
-  .line-chart-wrap .linha-rotulo { font-size: 10.5px; fill: var(--ink-faint); }
-  .line-chart-wrap .linha-eixo-y { font-size: 10px; fill: var(--ink-faint); }
-  .line-chart-wrap .linha-valor-final { font-size: 11px; font-weight: 700; fill: var(--ink-dim); }
-  .line-chart-wrap .linha-grade { stroke: var(--line); stroke-width: 1; }
-  .line-chart-wrap .linha-crosshair { stroke: var(--line-strong); stroke-width: 1; transition: opacity .1s; }
-  .chart-tooltip {
-    position: absolute; pointer-events: none; z-index: 5;
-    background: var(--bg-panel); border: 1px solid var(--line-strong); border-radius: 8px;
-    box-shadow: var(--shadow-md); padding: 6px 10px; font-size: 12px; white-space: nowrap;
-    transition: opacity .1s;
-  }
-  .chart-tooltip .tt-data { color: var(--ink-faint); font-size: 10.5px; }
-  .chart-tooltip .tt-valor { color: var(--ink); font-weight: 700; }
-
-  .hbar-row { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
-  .hbar-row:last-child { margin-bottom: 0; }
-  .hbar-row .hbar-label { width: 110px; flex-shrink: 0; font-size: 12.5px; color: var(--ink-dim); }
-  .hbar-row .hbar-track { position: relative; flex: 1; background: var(--bg-raised); border-radius: 999px; height: 16px; overflow: hidden; }
-  .hbar-row .hbar-fill { height: 100%; border-radius: 999px; transition: width .6s cubic-bezier(.16,1,.3,1); }
-  .hbar-row .hbar-valor { width: 100px; text-align: right; flex-shrink: 0; font-size: 12.5px; font-weight: 700; }
-
-  .venda-item { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
-  .venda-item:last-child { border-bottom: none; }
-  .venda-item .produto { font-size: 13px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .venda-item .canal { font-size: 11px; color: var(--ink-faint); }
-  .venda-item .valor { font-weight: 700; font-size: 13px; white-space: nowrap; }
-</style>
+<link rel="stylesheet" href="assets/estilo.css?v=202612141930">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/supabase-auth.js"></script>
+<script src="assets/ui-v3.js?v=202612141900"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -136,283 +91,230 @@
   <main class="content">
     <div class="page-head rise">
       <div>
+        <div class="crumbs">Visão geral <span>›</span> <b>Painel Comercial</b></div>
         <h1>Painel Comercial</h1>
-        <div class="subtitle">Fraga Bike Shop · Performance de vendas do mês</div>
+        <div class="subtitle" id="sub-atualizado">Vendas do e-commerce</div>
       </div>
-      <div class="badge-live"><span class="dot"></span> Atualiza a cada 5min</div>
+      <div class="acoes">
+        <div class="badge-live"><span class="dot"></span> Ao vivo · a cada 5 min</div>
+      </div>
     </div>
 
     <div id="conteudo"></div>
 
-    <footer>Painel interno · faturamento e pedidos somam Mercado Livre + Nuvemshop + Shopee (sem loja física, só pedidos confirmados). Produtos mais vendidos atualizam 1x/dia.</footer>
+    <footer>Soma os pedidos confirmados do Mercado Livre, Nuvemshop, Shopee e TikTok Shop no Bling (sem loja física, sem cancelados e sem pedidos em aberto). A projeção usa o ritmo dos dias já fechados do mês. Produtos mais vendidos atualizam 1x por dia.</footer>
   </main>
 </div>
 
 <script>
-  function escapeHtml(texto) {
-    const div = document.createElement('div');
-    div.textContent = texto ?? '';
-    return div.innerHTML;
-  }
+  const { esc, num, moeda, moedaCurta, haQuanto, dataRelativa, variacao, tagDelta, corCanal, ordenarCanais, sparkline, blocoMeta, pedirMeta } = UI;
+  let DADOS = null, PRODUTOS = null, VISAO = 'acumulado';
 
-  function formatarData(iso) {
-    if (!iso) return '—';
-    const d = new Date(iso);
-    return d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-  }
-
-  function formatarMoeda(v, casas) {
-    if (v === null || v === undefined) return '—';
-    return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: casas ?? 2 });
-  }
-
-  function formatarRelativo(dataStr) {
-    if (!dataStr) return '';
-    const data = new Date(dataStr + 'T00:00:00');
-    const hoje = new Date();
-    hoje.setHours(0, 0, 0, 0);
-    const diffDias = Math.round((hoje - data) / 86400000);
-    if (diffDias === 0) return 'hoje';
-    if (diffDias === 1) return 'ontem';
-    return diffDias + ' dias atrás';
-  }
-
-  // Ordem fixa (nunca cíclica) — validada p/ não ficar parecida mesmo
-  // com daltonismo. Canal a mais que isso cai no cinza neutro.
-  const CORES_CANAL = ['#10b981', '#0ea5e9', '#ea580c'];
-  const COR_CANAL_EXTRA = 'var(--ink-faint)';
-  function corDoCanal(i) { return CORES_CANAL[i] || COR_CANAL_EXTRA; }
-
-  async function buscar(chave) {
-    try { return await buscarDados(chave); } catch { return null; }
-  }
+  async function buscar(chave) { try { return await buscarDados(chave); } catch { return null; } }
 
   async function carregar() {
     document.getElementById('conteudo').innerHTML = '<div class="loading-state">Carregando…</div>';
-    const [comercial, produtosMes] = await Promise.all([
-      buscar('painel-comercial.json'),
-      buscar('produtos-mes.json'),
-    ]);
-
+    const [comercial, produtosMes] = await Promise.all([buscar('painel-comercial.json'), buscar('produtos-mes.json')]);
     if (!comercial) {
       document.getElementById('conteudo').innerHTML =
-        '<div class="error-state">Não foi possível carregar os dados. O arquivo painel-comercial.json só existe depois da primeira execução do verificador de estoque após essa atualização.</div>';
+        '<div class="error-state">Não foi possível carregar os dados. O arquivo painel-comercial.json só existe depois da primeira execução do verificador de estoque.</div>';
       return;
     }
-
-    render(comercial, produtosMes);
+    DADOS = comercial; PRODUTOS = produtosMes;
+    render();
   }
 
-  // Geometria do gráfico — compartilhada entre o desenho estático
-  // (graficoFaturamento) e a camada de hover (inicializarGraficoFaturamento),
-  // pra não duplicar os números e desalinhar os dois.
-  const GRAFICO_W = 760, GRAFICO_H = 220, GRAFICO_PAD_TOP = 18, GRAFICO_PAD_BOTTOM = 26, GRAFICO_PAD_LEFT = 56, GRAFICO_PAD_RIGHT = 14;
-
-  function calcularPontosFaturamento(dias, porDia) {
-    const plotW = GRAFICO_W - GRAFICO_PAD_LEFT - GRAFICO_PAD_RIGHT;
-    const plotH = GRAFICO_H - GRAFICO_PAD_TOP - GRAFICO_PAD_BOTTOM;
-    const n = dias.length;
-    const max = Math.max(...dias.map((d) => porDia[d].total), 1);
-    const x = (i) => n > 1 ? GRAFICO_PAD_LEFT + (i / (n - 1)) * plotW : GRAFICO_PAD_LEFT + plotW / 2;
-    const y = (v) => GRAFICO_PAD_TOP + (1 - v / max) * plotH;
-    const pontos = dias.map((d, i) => ({ x: x(i), y: y(porDia[d].total), d, v: porDia[d].total }));
-    return { pontos, max, plotH };
+  // Arquivo antigo (antes da comparação com mês passado) não tem esses campos —
+  // calcula o que der aqui pra página não quebrar até a próxima atualização.
+  function normalizar(c) {
+    const hoje = c.hoje || new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+    const [ano, mes] = (c.mesAtual || hoje.slice(0, 7)).split('-').map(Number);
+    const diasNoMes = c.diasNoMes || new Date(ano, mes, 0).getDate();
+    const diaHoje = c.diaHoje || Number(hoje.slice(8, 10));
+    const porDia = c.porDia || {};
+    const atual = Array.from({ length: diaHoje }, (_, i) => porDia[c.mesAtual + '-' + String(i + 1).padStart(2, '0')]?.total || 0);
+    const qtdDia = Array.from({ length: diaHoje }, (_, i) => porDia[c.mesAtual + '-' + String(i + 1).padStart(2, '0')]?.quantidade || 0);
+    const ant = c.mesAnterior;
+    const anterior = ant ? Array.from({ length: ant.diasNoMes }, (_, i) => ant.porDia[i + 1]?.total || 0) : [];
+    let projecao = c.projecao;
+    if (projecao === undefined) {
+      const ateOntem = atual.slice(0, -1).reduce((s, v) => s + v, 0);
+      projecao = diaHoje > 1 ? Math.round((ateOntem / (diaHoje - 1)) * diasNoMes) : null;
+    }
+    return { ...c, hoje, ano, mes, diasNoMes, diaHoje, atual, qtdDia, anterior, projecao,
+      vendasHoje: c.vendasHoje || { total: atual[diaHoje - 1] || 0, quantidade: qtdDia[diaHoje - 1] || 0 },
+      vendasOntem: c.vendasOntem || { total: atual[diaHoje - 2] || 0, quantidade: qtdDia[diaHoje - 2] || 0 } };
   }
 
-  function graficoFaturamento(dias, porDia) {
-    const { pontos, max, plotH } = calcularPontosFaturamento(dias, porDia);
-    const n = pontos.length;
+  function render() {
+    const c = normalizar(DADOS);
+    const nomeMes = UI.MESES[c.mes - 1], nomeMesCap = nomeMes[0].toUpperCase() + nomeMes.slice(1);
+    const ant = c.mesAnterior;
+    const nomeAnt = ant ? UI.MESES[Number(ant.mes.slice(5, 7)) - 1] : null;
+    const mp = c.mesmoPeriodoMesAnterior;
 
-    const linha = pontos.map((p, i) => (i === 0 ? 'M' : 'L') + p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ');
-    const baseY = GRAFICO_H - GRAFICO_PAD_BOTTOM;
-    const area = linha + ' L' + pontos[n - 1].x.toFixed(1) + ',' + baseY + ' L' + pontos[0].x.toFixed(1) + ',' + baseY + ' Z';
+    document.getElementById('sub-atualizado').textContent =
+      nomeMesCap + ' de ' + c.ano + ' · dia ' + c.diaHoje + ' de ' + c.diasNoMes + ' · atualizado ' + haQuanto(c.atualizadoEm);
 
-    // Rotula nem todo ponto quando tem muito dia no mês, pra não embolar.
-    const passoRotulo = n <= 10 ? 1 : Math.ceil(n / 8);
+    let html = '<div class="bento rise">';
 
-    let svg = '<div class="line-chart-wrap"><svg id="svg-faturamento" viewBox="0 0 ' + GRAFICO_W + ' ' + GRAFICO_H + '">';
-    svg += '<defs><linearGradient id="gradFaturamento" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" style="stop-color:var(--ok); stop-opacity:0.12"/>' +
-      '<stop offset="100%" style="stop-color:var(--ok); stop-opacity:0"/>' +
-      '</linearGradient></defs>';
+    // ---- herói: faturamento do mês ----
+    const reais = Math.floor(c.faturamentoTotal || 0);
+    const centavos = String(Math.round(((c.faturamentoTotal || 0) - reais) * 100)).padStart(2, '0');
+    html += '<div class="card card-heroi span-5">' +
+      '<div class="card-titulo"><span class="ponto" style="background:#ea6a12"></span>Faturamento de ' + nomeMes + '</div>' +
+      '<div class="numero-heroi moeda"><small>R$</small>' + num(reais) + '<small>,' + centavos + '</small></div>' +
+      '<div class="linha-kpi">' +
+        (mp ? tagDelta(variacao(c.faturamentoTotal, mp.total)) + '<span>vs ' + moeda(mp.total) + ' até o dia ' + c.diaHoje + ' de ' + nomeAnt + '</span>' : '<span>Comparação com o mês passado aparece na próxima atualização</span>') +
+      '</div>' +
+      '<div class="linha-kpi" style="margin-top:14px">' +
+        '<span>Projeção do mês <b>' + (c.projecao ? moeda(c.projecao) : '—') + '</b></span>' +
+        (ant ? '<span class="sep-v"></span><span>' + nomeAnt[0].toUpperCase() + nomeAnt.slice(1) + ' fechou <b>' + moeda(ant.total) + '</b></span>' : '') +
+      '</div>' +
+      blocoMeta(c.faturamentoTotal || 0, c.projecao, c.diaHoje, c.diasNoMes) +
+      '</div>';
 
-    // Grade + eixo Y (0 / metade / máximo) — sem isso o gráfico vira um
-    // desenho sem escala, impossível de ler o valor real.
-    [0, 0.5, 1].forEach((f) => {
-      const ly = GRAFICO_PAD_TOP + (1 - f) * plotH;
-      svg += '<line class="linha-grade" x1="' + GRAFICO_PAD_LEFT + '" y1="' + ly + '" x2="' + (GRAFICO_W - GRAFICO_PAD_RIGHT) + '" y2="' + ly + '"/>';
-      svg += '<text class="linha-eixo-y" x="' + (GRAFICO_PAD_LEFT - 8) + '" y="' + (ly + 3.5) + '" text-anchor="end">' + formatarMoeda(max * f, 0) + '</text>';
-    });
+    // ---- métricas ----
+    const h = c.vendasHoje, o = c.vendasOntem;
+    const ultimos14 = c.atual.slice(-14);
+    const mediaDia = c.diaHoje > 1 ? c.atual.slice(0, -1).reduce((t, v) => t + v, 0) / (c.diaHoje - 1) : h.total;
+    const ticketAnt = mp && mp.pedidos ? mp.total / mp.pedidos : null;
+    html += '<div class="span-7" style="display:grid; grid-template-columns:repeat(3,1fr); gap:12px;">';
+    html += '<div class="card metrica"><div class="card-titulo">Vendas hoje</div>' +
+      '<div class="valor">' + moedaCurta(h.total) + '</div>' +
+      '<div class="comparativo"><span>ontem <b style="color:var(--ink-dim)">' + moedaCurta(o.total) + '</b></span><span>média/dia <b style="color:var(--ink-dim)">' + moedaCurta(mediaDia) + '</b></span></div>' +
+      '<div class="taxa-trilho" style="margin-top:16px" title="Hoje em relação à média de um dia do mês"><div class="cheio" style="width:' + Math.min(100, mediaDia ? h.total / mediaDia * 100 : 0) + '%; background:#ea6a12"></div></div>' +
+      '<div class="card-rodape">' + h.quantidade + ' pedido' + (h.quantidade === 1 ? '' : 's') + ' · ' + num(mediaDia ? h.total / mediaDia * 100 : 0) + '% de um dia médio</div></div>';
+    html += '<div class="card metrica"><div class="card-titulo">Pedidos no mês</div>' +
+      '<div class="valor">' + num(c.pedidos) + '</div>' +
+      '<div class="comparativo">' + (mp ? tagDelta(variacao(c.pedidos, mp.pedidos)) + '<span>' + num(mp.pedidos) + ' no mesmo período</span>' : '') + '</div>' +
+      sparkline(c.qtdDia.slice(-14), '#ea6a12') +
+      '<div class="card-rodape" style="margin-top:4px">Por dia · últimos ' + Math.min(14, c.qtdDia.length) + ' dias</div></div>';
+    html += '<div class="card metrica"><div class="card-titulo">Ticket médio</div>' +
+      '<div class="valor">' + moeda(c.ticketMedio) + '</div>' +
+      '<div class="comparativo">' + (ticketAnt ? tagDelta(variacao(c.ticketMedio, ticketAnt)) + '<span>' + moeda(ticketAnt) + ' no mesmo período</span>' : '') + '</div>' +
+      sparkline(ultimos14.map((v, i) => { const q = c.qtdDia.slice(-14)[i]; return q ? v / q : 0; }), '#7f8899') +
+      '<div class="card-rodape" style="margin-top:4px">Por dia · últimos ' + Math.min(14, c.qtdDia.length) + ' dias</div></div>';
+    html += '</div></div>';
 
-    svg += '<path class="linha-area" d="' + area + '"/>';
-    svg += '<path class="linha-trace" d="' + linha + '"/>';
+    // ---- gráfico do mês ----
+    html += '<div class="card rise" style="margin-bottom:12px; animation-delay:.05s">' +
+      '<div class="cab-card"><div><div class="section-title">Ritmo de vendas</div>' +
+      '<div class="card-rodape" style="margin-top:2px">' + nomeMesCap + (ant ? ' comparado com ' + nomeAnt + ', dia a dia' : '') + '</div></div>' +
+      '<div class="abas" id="abas-visao">' +
+        '<button data-v="acumulado" class="' + (VISAO === 'acumulado' ? 'on' : '') + '">Acumulado</button>' +
+        '<button data-v="dia" class="' + (VISAO === 'dia' ? 'on' : '') + '">Por dia</button>' +
+      '</div></div>' +
+      '<div class="grafico-linha" id="graf-mes"></div>' +
+      '<div class="legenda" id="leg-mes"></div></div>';
 
-    pontos.forEach((p, i) => {
-      svg += '<circle class="linha-ponto" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="2.5"/>';
-      if (i % passoRotulo === 0 || i === n - 1) {
-        const rotulo = p.d.slice(8, 10) + '/' + p.d.slice(5, 7);
-        svg += '<text class="linha-rotulo" x="' + p.x.toFixed(1) + '" y="' + (GRAFICO_H - 8) + '" text-anchor="middle">' + rotulo + '</text>';
-      }
-    });
-
-    // Valor no fim da linha — rótulo direto, só no ponto que importa.
-    const ultimo = pontos[n - 1];
-    const ancora = ultimo.x > GRAFICO_W - 90 ? 'end' : 'start';
-    svg += '<text class="linha-valor-final" x="' + (ultimo.x + (ancora === 'end' ? -8 : 8)).toFixed(1) + '" y="' + Math.max(ultimo.y - 10, GRAFICO_PAD_TOP + 4).toFixed(1) + '" text-anchor="' + ancora + '">' + formatarMoeda(ultimo.v, 0) + '</text>';
-
-    // Crosshair + ponto de hover — começam invisíveis, a camada de
-    // interação (inicializarGraficoFaturamento) que acende no mousemove.
-    svg += '<line id="crosshair-faturamento" class="linha-crosshair" x1="0" y1="' + GRAFICO_PAD_TOP + '" x2="0" y2="' + baseY + '" style="opacity:0;"/>';
-    svg += '<circle id="hoverdot-faturamento" class="linha-ponto-hover" cx="0" cy="0" r="5" style="opacity:0;"/>';
-
-    svg += '</svg>';
-    svg += '<div class="chart-tooltip" id="tooltip-faturamento" style="opacity:0;"></div>';
-    svg += '</div>';
-    return svg;
-  }
-
-  function inicializarGraficoFaturamento(dias, porDia) {
-    const svg = document.getElementById('svg-faturamento');
-    const crosshair = document.getElementById('crosshair-faturamento');
-    const hoverDot = document.getElementById('hoverdot-faturamento');
-    const tooltip = document.getElementById('tooltip-faturamento');
-    if (!svg || !crosshair || !hoverDot || !tooltip) return;
-
-    const { pontos } = calcularPontosFaturamento(dias, porDia);
-
-    function mover(evt) {
-      const rect = svg.getBoundingClientRect();
-      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
-      const xSvg = ((clientX - rect.left) / rect.width) * GRAFICO_W;
-
-      let maisProximo = pontos[0];
-      let menorDist = Infinity;
-      pontos.forEach((p) => {
-        const dist = Math.abs(p.x - xSvg);
-        if (dist < menorDist) { menorDist = dist; maisProximo = p; }
-      });
-
-      crosshair.setAttribute('x1', maisProximo.x);
-      crosshair.setAttribute('x2', maisProximo.x);
-      crosshair.style.opacity = '1';
-      hoverDot.setAttribute('cx', maisProximo.x);
-      hoverDot.setAttribute('cy', maisProximo.y);
-      hoverDot.style.opacity = '1';
-
-      tooltip.textContent = '';
-      const linhaData = document.createElement('div');
-      linhaData.className = 'tt-data';
-      linhaData.textContent = maisProximo.d.slice(8, 10) + '/' + maisProximo.d.slice(5, 7);
-      const linhaValor = document.createElement('div');
-      linhaValor.className = 'tt-valor';
-      linhaValor.textContent = formatarMoeda(maisProximo.v, 0);
-      tooltip.appendChild(linhaData);
-      tooltip.appendChild(linhaValor);
-
-      const pctX = maisProximo.x / GRAFICO_W;
-      const pctY = maisProximo.y / GRAFICO_H;
-      tooltip.style.left = (pctX * 100) + '%';
-      tooltip.style.top = (pctY * 100) + '%';
-      tooltip.style.transform = 'translate(' + (pctX > 0.7 ? '-105%' : '12px') + ', -115%)';
-      tooltip.style.opacity = '1';
-    }
-
-    function sair() {
-      crosshair.style.opacity = '0';
-      hoverDot.style.opacity = '0';
-      tooltip.style.opacity = '0';
-    }
-
-    svg.addEventListener('pointermove', mover);
-    svg.addEventListener('pointerleave', sair);
-  }
-
-  function render(comercial, produtosMes) {
-    const { faturamentoTotal, pedidos, ticketMedio, estoqueDisponivel, porCanal, porDia, ultimasVendas, atualizadoEm } = comercial;
-
-    let html = '';
-
-    // ---- KPIs ----
-    const ICONE_FATURAMENTO = '<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M3 16.5h14M5 16.5V10m4.5 6.5V6.5m4.5 10V4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    const ICONE_PEDIDOS = '<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M5 3h10v14l-5-2.5L5 17V3z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
-    const ICONE_TICKET = '<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.7"/><path d="M10 6v8M12.5 8.3c0-1.3-1.1-2-2.5-2s-2.5.7-2.5 1.9c0 2.6 5 1.3 5 3.9 0 1.2-1.1 1.9-2.5 1.9s-2.5-.7-2.5-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
-    const ICONE_ESTOQUE = '<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M5.5 7h9l1 10.5a1 1 0 01-1 1.1H5.5a1 1 0 01-1-1.1L5.5 7z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M7.5 7V5.5a2.5 2.5 0 015 0V7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
-
-    html += '<div class="kpi-grid kpi-hero rise">';
-    html += '  <div class="kpi-card ok"><div class="icon-wrap">' + ICONE_FATURAMENTO + '</div><div class="lbl">Faturamento do mês</div><div class="val">' + formatarMoeda(faturamentoTotal, 0) + '</div></div>';
-    html += '  <div class="kpi-card"><div class="icon-wrap">' + ICONE_PEDIDOS + '</div><div class="lbl">Pedidos</div><div class="val">' + (pedidos ?? 0) + '</div></div>';
-    html += '  <div class="kpi-card"><div class="icon-wrap">' + ICONE_TICKET + '</div><div class="lbl">Ticket médio</div><div class="val">' + formatarMoeda(ticketMedio) + '</div></div>';
-    html += '  <div class="kpi-card"><div class="icon-wrap">' + ICONE_ESTOQUE + '</div><div class="lbl">Estoque disponível</div><div class="val">' + (estoqueDisponivel ?? 0).toLocaleString('pt-BR') + '</div></div>';
-    html += '</div>';
-
-    // ---- faturamento ao longo do mês ----
-    html += '<div class="section-header rise" style="animation-delay:.06s; margin-top:24px;"><div class="section-title">Faturamento ao longo do mês</div></div>';
-    const dias = Object.keys(porDia || {}).sort();
-    if (dias.length > 0) {
-      html += '<div class="metrica-card rise" style="animation-delay:.08s">' + graficoFaturamento(dias, porDia) + '</div>';
-    } else {
-      html += '<div class="metrica-card rise" style="animation-delay:.08s"><div class="empty-mini">Ainda sem vendas registradas esse mês.</div></div>';
-    }
-
-    // ---- vendas por canal + principais produtos ----
-    html += '<div class="kpi-grid rise" style="animation-delay:.1s; grid-template-columns: 1fr 1fr; margin-top:24px;">';
-
-    html += '  <div class="metrica-card">';
-    html += '    <div class="section-title" style="margin-bottom:14px;">Faturamento por canal</div>';
-    const canais = Object.keys(porCanal || {}).sort((a, b) => porCanal[b].total - porCanal[a].total);
-    if (canais.length > 0) {
-      const maxCanal = Math.max(...canais.map((c) => porCanal[c].total), 1);
-      canais.forEach((c, i) => {
-        const valor = porCanal[c].total;
-        const pct = Math.max((valor / maxCanal) * 100, 2);
-        html += '<div class="hbar-row">' +
-          '<div class="hbar-label">' + escapeHtml(c) + '</div>' +
-          '<div class="hbar-track"><div class="hbar-fill" style="width:' + pct + '%; background:' + corDoCanal(i) + ';"></div></div>' +
-          '<div class="hbar-valor">' + formatarMoeda(valor, 0) + '</div>' +
-          '</div>';
-      });
-    } else {
-      html += '<div class="empty-mini">Sem vendas por canal ainda.</div>';
-    }
-    html += '  </div>';
-
-    html += '  <div class="metrica-card">';
-    html += '    <div class="section-title" style="margin-bottom:14px;">Principais produtos do mês</div>';
-    const top = produtosMes?.principaisProdutos || [];
-    if (top.length > 0) {
-      top.slice(0, 6).forEach((p) => {
-        html += '<div class="venda-item">' +
-          '<span class="produto" title="' + escapeHtml(p.nome) + '">' + escapeHtml(p.nome) + '</span>' +
-          '<span class="valor">' + formatarMoeda(p.faturamento, 0) + '</span>' +
-          '</div>';
-      });
-    } else {
-      html += '<div class="empty-mini">Ainda sem dados, aparece depois da primeira execução do workflow "Produtos mais vendidos do mês".</div>';
-    }
-    html += '  </div>';
-
+    // ---- canais + produtos ----
+    html += '<div class="bento rise" style="animation-delay:.1s">';
+    html += '<div class="card span-7">' + blocoCanais(c, nomeAnt) + '</div>';
+    html += '<div class="card span-5">' + blocoProdutos() + '</div>';
     html += '</div>';
 
     // ---- últimas vendas ----
-    html += '<div class="section-header rise" style="animation-delay:.14s; margin-top:24px;"><div class="section-title">Últimas vendas</div></div>';
-    html += '<div class="metrica-card rise" style="animation-delay:.16s">';
-    if ((ultimasVendas || []).length > 0) {
-      ultimasVendas.forEach((v) => {
-        html += '<div class="venda-item">' +
-          '<span class="produto" title="' + escapeHtml(v.produto || 'Pedido ' + v.pedidoId) + '">' + escapeHtml(v.produto || 'Pedido ' + v.pedidoId) + '</span>' +
-          '<span class="canal">' + escapeHtml(v.canal) + ' · ' + formatarRelativo(v.data) + '</span>' +
-          '<span class="valor">' + formatarMoeda(v.valor) + '</span>' +
-          '</div>';
-      });
+    const vendas = c.ultimasVendas || [];
+    html += '<div class="card rise" style="animation-delay:.15s">' +
+      '<div class="cab-card" style="margin-bottom:4px"><div><div class="section-title">Últimas vendas</div>' +
+      '<div class="card-rodape" style="margin-top:2px">Os ' + vendas.length + ' pedidos mais recentes de todos os canais</div></div></div>';
+    if (vendas.length) {
+      html += '<div class="feed">' + vendas.map((v) =>
+        '<div class="feed-item"><span class="dot" style="background:' + corCanal(v.canal) + '"></span>' +
+        '<div style="min-width:0"><div class="prod" title="' + esc(v.produto || '') + '">' + esc(v.produto || 'Pedido ' + v.pedidoId) + '</div>' +
+        '<div class="meta-info">' + esc(v.canal) + ' · ' + dataRelativa(v.data, c.hoje) + '</div></div>' +
+        '<div class="v">' + moeda(v.valor, 2) + '</div></div>').join('') + '</div>';
     } else {
       html += '<div class="empty-mini">Sem vendas registradas ainda.</div>';
     }
     html += '</div>';
 
-    html += '<div class="updated-at rise" style="animation-delay:.18s; margin-top:16px; border-top:none; padding-top:0;">Última atualização: ' + formatarData(atualizadoEm) + '</div>';
-
     document.getElementById('conteudo').innerHTML = html;
-    if (dias.length > 0) inicializarGraficoFaturamento(dias, porDia);
+
+    document.querySelectorAll('[data-acao="meta"]').forEach((b) => b.addEventListener('click', () => pedirMeta(render)));
+    document.getElementById('abas-visao').addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      VISAO = b.dataset.v;
+      document.querySelectorAll('#abas-visao button').forEach((x) => x.classList.toggle('on', x === b));
+      desenharGrafico(c, nomeMes, nomeAnt);
+    });
+    desenharGrafico(c, nomeMes, nomeAnt);
+  }
+
+  function desenharGrafico(c, nomeMes, nomeAnt) {
+    const box = document.getElementById('graf-mes');
+    const leg = document.getElementById('leg-mes');
+    const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
+    if (VISAO === 'acumulado') {
+      UI.graficoAcumulado(box, { diasNoMes: c.diasNoMes, diaHoje: c.diaHoje, atual: c.atual, anterior: c.anterior,
+        nomeAtual: cap(nomeMes), nomeAnterior: cap(nomeAnt) || 'Mês passado', projecao: c.projecao });
+      leg.innerHTML = '<span><i style="background:#ea6a12"></i>' + cap(nomeMes) + ' (acumulado)</span>' +
+        (c.anterior.length ? '<span><i class="trac"></i>' + cap(nomeAnt) + '</span>' : '') +
+        (c.projecao ? '<span><i class="trac" style="border-color:#ea6a12"></i>Projeção até o fim do mês</span>' : '');
+    } else {
+      const barras = Array.from({ length: c.diasNoMes }, (_, i) => ({
+        rotulo: String(i + 1),
+        valor: i < c.diaHoje ? c.atual[i] : 0,
+        pedidos: i < c.diaHoje ? c.qtdDia[i] : undefined,
+        fantasma: c.anterior.length ? (c.anterior[i] || 0) : undefined,
+        destaque: i === c.diaHoje - 1,
+        tt: 'Dia ' + (i + 1) + (i === c.diaHoje - 1 ? ' · hoje (parcial)' : ''),
+      }));
+      UI.graficoBarrasDia(box, { barras, nomeAtual: cap(nomeMes), nomeAnterior: cap(nomeAnt) || 'Mês passado' });
+      leg.innerHTML = '<span><i style="background:#ea6a12"></i>' + cap(nomeMes) + '</span>' +
+        (c.anterior.length ? '<span><i style="background:var(--ink-faint); opacity:.4"></i>Mesmo dia em ' + nomeAnt + '</span>' : '');
+    }
+  }
+
+  function blocoCanais(c, nomeAnt) {
+    const porCanal = c.porCanal || {};
+    const nomes = ordenarCanais(Object.keys(porCanal));
+    const total = nomes.reduce((s, n) => s + porCanal[n].total, 0);
+    let h = '<div class="cab-card" style="margin-bottom:0"><div><div class="section-title">Vendas por canal</div>' +
+      '<div class="card-rodape" style="margin-top:2px">Participação no faturamento do mês</div></div></div>';
+    if (!nomes.length) return h + '<div class="empty-mini">Sem vendas por canal ainda.</div>';
+    h += '<div class="segmentos grossa">' + nomes.map((n) =>
+      '<span style="width:' + (porCanal[n].total / total * 100) + '%; background:' + corCanal(n) + '" title="' + esc(n) + '"></span>').join('') + '</div>';
+    const antCanal = c.mesAnterior?.porCanal;
+    h += '<table class="canais-tabela"><thead><tr><th>Canal</th><th>Faturamento</th><th>Part.</th><th>Pedidos</th><th>Ticket</th><th>Hoje</th></tr></thead><tbody>';
+    nomes.forEach((n) => {
+      const v = porCanal[n];
+      const part = v.total / total * 100;
+      const partAnt = antCanal && c.mesAnterior.total ? (antCanal[n] || 0) / c.mesAnterior.total * 100 : null;
+      const dif = partAnt === null ? null : part - partAnt;
+      h += '<tr><td><span class="dot" style="background:' + corCanal(n) + '"></span>' + esc(n) + '</td>' +
+        '<td><b>' + moeda(v.total) + '</b></td>' +
+        '<td>' + num(part, 1) + '%' + (dif !== null && Math.abs(dif) >= 0.5 ? ' <span style="font-size:11px; color:' + (dif > 0 ? 'var(--ok)' : 'var(--alert)') + '" title="vs participação em ' + esc(nomeAnt) + '">' + (dif > 0 ? '+' : '−') + num(Math.abs(dif), 1) + 'pp</span>' : '') + '</td>' +
+        '<td>' + num(v.quantidade) + '</td>' +
+        '<td>' + moeda(v.quantidade ? v.total / v.quantidade : 0) + '</td>' +
+        '<td>' + (v.hoje !== undefined ? moedaCurta(v.hoje) : '—') + '</td></tr>';
+    });
+    h += '</tbody></table>';
+    // Destaque: canal que mais ganhou participação vs o mês passado.
+    if (antCanal && c.mesAnterior.total) {
+      const difs = nomes.map((n) => ({ n, d: porCanal[n].total / total * 100 - (antCanal[n] || 0) / c.mesAnterior.total * 100 }))
+        .sort((x, y) => y.d - x.d);
+      const alta = difs[0], baixa = difs[difs.length - 1];
+      if (alta && alta.d >= 0.5) {
+        h += '<div class="card-rodape" style="margin-top:14px; padding-top:12px; border-top:1px solid var(--line)">' +
+          'Maior ganho de participação: <b style="color:var(--ink)">' + esc(alta.n) + '</b> (+' + num(alta.d, 1) + ' pp vs ' + esc(nomeAnt) + ')' +
+          (baixa && baixa.d <= -0.5 ? ' · maior perda: <b style="color:var(--ink)">' + esc(baixa.n) + '</b> (−' + num(Math.abs(baixa.d), 1) + ' pp)' : '') + '</div>';
+      }
+    }
+    return h;
+  }
+
+  function blocoProdutos() {
+    const top = (PRODUTOS?.principaisProdutos || []).slice(0, 6);
+    let h = '<div class="cab-card" style="margin-bottom:4px"><div><div class="section-title">Mais vendidos do mês</div>' +
+      '<div class="card-rodape" style="margin-top:2px">Por faturamento' + (PRODUTOS?.atualizadoEm ? ' · atualizado ' + haQuanto(PRODUTOS.atualizadoEm) : '') + '</div></div></div>';
+    if (!top.length) return h + '<div class="empty-mini">Ainda sem dados — aparece depois da primeira execução do job "Produtos mais vendidos do mês".</div>';
+    const max = Math.max(...top.map((p) => p.faturamento), 1);
+    return h + '<ol class="ranking">' + top.map((p) =>
+      '<li><span class="fundo" style="width:' + (p.faturamento / max * 100) + '%"></span>' +
+      '<span class="nome" title="' + esc(p.nome) + '">' + esc(p.nome) + '<small>' + num(p.quantidade) + ' un · SKU ' + esc(p.sku) + '</small></span>' +
+      '<span class="num">' + moedaCurta(p.faturamento) + '</span></li>').join('') + '</ol>';
   }
 
   verificarAcesso(carregar);
