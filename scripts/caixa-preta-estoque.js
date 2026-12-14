@@ -281,7 +281,18 @@ async function rodarCaixaPreta(token, estoqueBling, skusAnunciados = null) {
   const desde = new Date(new Date(foto.em).getTime() - FOLGA_JANELA_MIN * 60000 - (pendentesAnteriores.length ? 10 * 60000 : 0));
   const pedidos = await pedidosAlterados(token, desde, cache);
   const temEntrada = mudancas.some((m) => m.delta > 0) || pendentesAnteriores.some((m) => m.delta > 0);
-  const notas = temEntrada ? await notasEntrada(token, cache) : [];
+  // Ler NF exige o escopo de Notas Fiscais no app do Bling. Sem ele, segue
+  // sem notas (entrada de compra vai aparecer como sem explicação) em vez
+  // de derrubar a caixa-preta inteira.
+  let notas = [];
+  if (temEntrada) {
+    try {
+      notas = await notasEntrada(token, cache);
+    } catch (err) {
+      const tipo = err.response?.data?.error?.type || err.response?.status || err.message;
+      console.log(`Caixa-preta: não deu pra ler notas de entrada (${tipo}) — seguindo sem elas.`);
+    }
+  }
 
   const historicoCancel = (await buscarDadosPublicados('cancelamento-historico.json')) || [];
   const canceladosPeloSistema = new Set(historicoCancel.filter((h) => h.resultado === 'cancelado').map((h) => String(h.pedidoId)));
