@@ -149,8 +149,15 @@ function calcularMovimento(estoqueBling, estadoAnterior) {
 // o que zerava o anúncio inteiro (segurar 1 de 1 = anunciar 0) — pra um item
 // de unidade única isso não é "colchão de segurança", é tirar o produto de
 // venda. Com saldo=1 a margem NUNCA entra: anuncia o 1 que existe.
+// DESLIGADA em 14/12/2026 a pedido do dono: a integração nativa do Bling
+// com o ML regrava o saldo cheio minutos depois (ex.: SKUs 3972/5329 foram
+// pra 1 às 15h11 e estavam em 2 de novo às 15h15), então a margem não
+// protegia e só fazia perder venda. Pra religar: MARGEM_ATIVA = true.
+const MARGEM_ATIVA = false;
+
 function calcularAlvoML(sku, saldoBling, estadoMovimento) {
   const base = Math.max(0, saldoBling);
+  if (!MARGEM_ATIVA) return base;
   if (base <= 1 || base > MARGEM_ESTOQUE_BAIXO) return base;
 
   const mov = estadoMovimento[sku];
