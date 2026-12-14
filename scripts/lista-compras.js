@@ -37,6 +37,7 @@ const { getBlingAccessToken } = require('../lib/tokens');
 const { blingGet, aguardar } = require('../lib/bling-http');
 const { publicarDados } = require('../lib/supabase-publicar');
 const { contaComoVenda } = require('../lib/lojas-ecommerce');
+const { pegarTrava, soltarTrava, esperarOutrosJobs } = require('../lib/trava-bling');
 const BLING_DEPOSITO_ID = process.env.BLING_DEPOSITO_ID || '14887750294';
 
 
@@ -417,6 +418,20 @@ async function salvar(itens, totalPedidosAnalisados) {
 }
 
 async function main() {
+  // No GitHub a lista roda fora do grupo de concorrência (veja lib/trava-bling.js).
+  if (process.env.GITHUB_ACTIONS) {
+    const desde = Date.now();
+    await pegarTrava(80, 'lista de compras');
+    await esperarOutrosJobs(desde);
+  }
+  try {
+    await gerar();
+  } finally {
+    if (process.env.GITHUB_ACTIONS) await soltarTrava();
+  }
+}
+
+async function gerar() {
   const token = await getBlingAccessToken();
 
   console.log('Buscando produtos ativos...');
