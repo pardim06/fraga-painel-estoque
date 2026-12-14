@@ -28,6 +28,7 @@
 const { blingGet } = require('../lib/bling-http');
 const { enviarNotificacao } = require('../lib/notificar');
 const { publicarDados, buscarDadosPublicados } = require('../lib/supabase-publicar');
+const { CANAL_POR_LOJA } = require('../lib/lojas-ecommerce');
 
 const API = 'https://api.bling.com.br/Api/v3';
 const SITUACAO_CANCELADO = 12;
@@ -107,6 +108,7 @@ async function pedidosAlterados(token, desde, cache) {
           numero: d.numero,
           numeroLoja: d.numeroLoja,
           loja: d.loja?.id,
+          vendedorId: d.vendedor?.id || 0,
           itens: await abrirItens(token, d.itens || [], cache),
           visto: new Date().toISOString(),
         };
@@ -145,6 +147,28 @@ async function notasEntrada(token, cache) {
   return notas;
 }
 
+// Nome do vendedor (quem lançou a venda no Bling — na loja física é o
+// funcionário). Pedido de canal online normalmente vem sem vendedor.
+async function nomesVendedores(token, pedidos, cache) {
+  cache.vendedores ||= {};
+  for (const p of pedidos) {
+    const id = p.vendedorId;
+    if (!id || cache.vendedores[id]) continue;
+    try {
+      const { data } = await blingGet(`${API}/vendedores/${id}`, cabecalho(token));
+      cache.vendedores[id] = data.data?.contato?.nome || `vendedor #${id}`;
+    } catch {
+      cache.vendedores[id] = `vendedor #${id}`;
+    }
+  }
+}
+
+function quemFez(p, cache) {
+  const canal = CANAL_POR_LOJA[p.loja] || (!p.loja ? 'venda manual no Bling' : `loja ${p.loja}`);
+  const vendedor = p.vendedorId ? cache.vendedores?.[p.vendedorId] : null;
+  return vendedor ? `${canal} — vendedor: ${vendedor}` : canal;
+}
+
 // ---------- casamento: mudança de saldo × motivo ----------
 
 // Consome quantidade dos motivos disponíveis pra um SKU. Retorna o que
@@ -163,26 +187,27 @@ function explicar(sku, quantidade, motivos, usados) {
       const usa = Math.min(disponivel, resta);
       usados[chave] = { qtd: jaUsado + usa, em: new Date().toISOString() };
       resta -= usa;
-      explicacoes.push({ tipo: m.tipo, ref: m.ref, qtd: usa, origem: m.origem });
+      explicacoes.push({ tipo: m.tipo, ref: m.ref, qtd: usa, origem: m.origem, quem: m.quem });
     }
   }
   return { explicacoes, resta };
 }
 
-function montarMotivos(pedidos, notas, canceladosPeloSistema) {
+function montarMotivos(pedidos, notas, canceladosPeloSistema, cache = {}) {
   const saidas = [];
   const entradas = [];
   for (const p of pedidos) {
     const ref = `Pedido ${p.numero}${p.numeroLoja ? ` (loja ${p.numeroLoja})` : ''}`;
+    const quem = quemFez(p, cache);
     if (p.situacao === SITUACAO_CANCELADO) {
       const nosso = canceladosPeloSistema.has(String(p.id));
-      entradas.push({ tipo: 'cancelamento', id: p.id, ref, itens: p.itens, origem: nosso ? 'cancelamento automático (nosso sistema)' : 'cancelamento manual/canal' });
+      entradas.push({ tipo: 'cancelamento', id: p.id, ref, itens: p.itens, origem: nosso ? 'cancelamento automático (nosso sistema)' : 'cancelamento manual/canal', quem: nosso ? 'nosso sistema' : quem });
     }
     // Todo pedido (mesmo cancelado depois) baixou o saldo quando entrou.
-    saidas.push({ tipo: 'venda', id: p.id, ref, itens: p.itens, origem: 'venda' });
+    saidas.push({ tipo: 'venda', id: p.id, ref, itens: p.itens, origem: 'venda', quem });
   }
   for (const n of notas) {
-    entradas.push({ tipo: 'nota-entrada', id: n.id, ref: `NF ${n.numero}${n.fornecedor ? ` — ${n.fornecedor}` : ''}`, itens: n.itens, origem: 'nota de entrada' });
+    entradas.push({ tipo: 'nota-entrada', id: n.id, ref: `NF ${n.numero}${n.fornecedor ? ` — ${n.fornecedor}` : ''}`, itens: n.itens, origem: 'nota de entrada', quem: n.fornecedor ? `fornecedor: ${n.fornecedor}` : null });
   }
   return { saidas, entradas };
 }
@@ -260,7 +285,8 @@ async function rodarCaixaPreta(token, estoqueBling, skusAnunciados = null) {
 
   const historicoCancel = (await buscarDadosPublicados('cancelamento-historico.json')) || [];
   const canceladosPeloSistema = new Set(historicoCancel.filter((h) => h.resultado === 'cancelado').map((h) => String(h.pedidoId)));
-  const motivos = montarMotivos(pedidos, notas, canceladosPeloSistema);
+  await nomesVendedores(token, pedidos, cache);
+  const motivos = montarMotivos(pedidos, notas, canceladosPeloSistema, cache);
 
   const publico = (await buscarDadosPublicados(CHAVE_PUBLICA)) || {};
   let movimentos = publico.movimentos || [];

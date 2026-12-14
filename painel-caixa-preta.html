@@ -186,10 +186,10 @@
     if (!lista.length) {
       html += '<div class="empty-state rise">' + (FILTRO === 'inexplicado' ? 'Nenhuma movimentação sem explicação — tudo bate' : 'Nada por aqui ainda') + '</div>';
     } else {
-      html += '<div class="table-scroll rise"><table><thead><tr><th>Quando</th><th>Produto</th><th>SKU</th><th>Saldo</th><th>Motivo encontrado</th><th>Status</th></tr></thead><tbody>';
+      html += '<div class="table-scroll rise"><table><thead><tr><th>Quando</th><th>Produto</th><th>SKU</th><th>Saldo</th><th>Motivo / quem fez</th><th>Status</th></tr></thead><tbody>';
       lista.slice(0, 300).forEach((m) => {
         const cor = m.delta > 0 ? 'var(--ok)' : 'var(--alert)';
-        const motivos = (m.explicacoes || []).map((e) => escapeHtml(e.ref) + ' <span style="color:var(--ink-faint)">(' + escapeHtml(e.origem) + ', ' + e.qtd + ' un)</span>');
+        const motivos = (m.explicacoes || []).map((e) => escapeHtml(e.ref) + ' <span style="color:var(--ink-faint)">(' + escapeHtml(e.origem) + ', ' + e.qtd + ' un)</span>' + (e.quem ? '<br><span style="color:var(--ink-dim); font-size:12px">' + escapeHtml(e.quem) + '</span>' : ''));
         if (m.inexplicado > 0) motivos.push('<span style="color:var(--alert)">' + m.inexplicado + ' un sem motivo</span>');
         html += '<tr>' +
           '<td>' + formatarData(m.em) + '</td>' +
