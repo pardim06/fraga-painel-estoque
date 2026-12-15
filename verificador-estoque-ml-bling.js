@@ -34,12 +34,50 @@ const MARGEM_ESTOQUE_BAIXO = 2; // só segura margem quando o saldo do Bling tá
 const MARGEM_UNIDADES = 1; // quantas unidades segura de "colchão" quando o produto tá quente
 const MARGEM_DIAS_PARADO = 3; // sem vender há esse tanto de dias, solta a margem inteira
 
+// Variações (tamanho, cor...) só corrigem pra BAIXO por enquanto (o sentido
+// que evita furo). Subir variação fica com a integração nativa do Bling até
+// a correção pra baixo estar comprovada em produção.
+const CORRIGIR_VARIACAO_PRA_CIMA = false;
+
+// SKU de um anúncio ou de uma variação: seller_custom_field (legado) ou o
+// atributo SELLER_SKU (padrão atual do ML).
+function skuDe(obj) {
+  const v = obj?.seller_custom_field || obj?.attributes?.find((a) => a.id === 'SELLER_SKU')?.value_name;
+  return v ? String(v).trim() : null;
+}
+
+// Quebra um anúncio do ML nas unidades de estoque que ele vende de verdade:
+// - anúncio simples: 1 entrada com o SKU do anúncio;
+// - anúncio com variações: 1 entrada POR VARIAÇÃO, com o SKU e o estoque
+//   dela. O available_quantity do anúncio é a SOMA das variações, e o SKU do
+//   "pai" (quando existe) não tem saldo próprio no Bling — comparar por ele
+//   deixava esses anúncios fora da verificação (caíam em "sem SKU no Bling").
+// Retorna { entradas: [{ sku, qtd, variationId|null }], variacoesSemSku }.
+function skusDoItem(item) {
+  const variacoes = item.variations || [];
+  if (variacoes.length === 0) {
+    const sku = skuDe(item);
+    return { entradas: sku ? [{ sku, qtd: item.available_quantity, variationId: null }] : [], variacoesSemSku: 0 };
+  }
+  const entradas = [];
+  let variacoesSemSku = 0;
+  for (const v of variacoes) {
+    const sku = skuDe(v);
+    if (sku) entradas.push({ sku, qtd: v.available_quantity, variationId: v.id });
+    else variacoesSemSku++;
+  }
+  return { entradas, variacoesSemSku };
+}
+
 // ===== 4. ESTOQUE PUBLICADO NO ML =====
-// Retorna um mapa { sku: quantidade_disponivel }
+// Retorna um mapa { sku: { qtd, nome, itens: [{ itemId, variationId, qtd }] } }
 async function getEstoqueML(accessToken) {
   const estoques = {};
   const limit = 100;
   let totalIdsLidos = 0;
+  let anunciosComVariacao = 0;
+  let totalVariacoesSemSku = 0;
+  let falhasLeitura = 0;
   let scrollId;
   let primeiraPagina = true;
 
@@ -75,34 +113,38 @@ async function getEstoqueML(accessToken) {
     for (const id of ids) {
       let item;
       try {
+        // include_attributes=all: sem isso o /items não devolve os
+        // atributos das variações (onde mora o SELLER_SKU de cada uma).
         const resp = await axios.get(`https://api.mercadolibre.com/items/${id}`, {
           headers: { Authorization: `Bearer ${accessToken}` },
+          params: { include_attributes: 'all' },
         });
         item = resp.data;
       } catch (err) {
+        falhasLeitura++;
         console.error(`Falha ao buscar item ${id}:`, JSON.stringify(err.response?.data));
         continue;
       }
 
-      const sku =
-        item.seller_custom_field ||
-        item.attributes?.find((a) => a.id === 'SELLER_SKU')?.value_name;
-      if (sku) {
+      const { entradas, variacoesSemSku } = skusDoItem(item);
+      if ((item.variations || []).length > 0) anunciosComVariacao++;
+      if (variacoesSemSku > 0) {
+        totalVariacoesSemSku += variacoesSemSku;
+        console.log(`Aviso: anúncio ${item.id} tem ${variacoesSemSku} variação(ões) sem SKU (não dá pra verificar): ${item.title}`);
+      }
+
+      for (const e of entradas) {
         // Um mesmo SKU pode ter mais de um anúncio ativo (ex: clássico + premium,
         // ou republicação sem pausar o anterior). Guarda todos os item_id — a
         // correção automática precisa atualizar TODOS eles, não só um. Pra
-        // comparação usa o maior valor entre os anúncios (na prática o Bling
-        // sincroniza o mesmo saldo pra cada um; se estiverem dessincronizados
-        // entre si, o maior é o mais otimista/atual).
-        if (estoques[sku]) {
-          estoques[sku].qtd = Math.max(estoques[sku].qtd, item.available_quantity);
-          estoques[sku].itens.push({ itemId: item.id, qtd: item.available_quantity });
+        // comparação usa o maior valor entre os anúncios (o mais otimista =
+        // o de maior risco de furo).
+        const ref = { itemId: item.id, variationId: e.variationId, qtd: e.qtd };
+        if (estoques[e.sku]) {
+          estoques[e.sku].qtd = Math.max(estoques[e.sku].qtd, e.qtd);
+          estoques[e.sku].itens.push(ref);
         } else {
-          estoques[sku] = {
-            qtd: item.available_quantity,
-            nome: item.title,
-            itens: [{ itemId: item.id, qtd: item.available_quantity }],
-          };
+          estoques[e.sku] = { qtd: e.qtd, nome: item.title, itens: [ref] };
         }
       }
 
@@ -110,6 +152,7 @@ async function getEstoqueML(accessToken) {
     }
   }
 
+  console.log(`Anúncios ML: ${totalIdsLidos} lidos, ${anunciosComVariacao} com variação, ${totalVariacoesSemSku} variação(ões) sem SKU, ${falhasLeitura} falha(s) de leitura.`);
   return estoques;
 }
 
@@ -225,7 +268,7 @@ function compararEstoques(estoqueBling, estoqueML, estadoMovimento) {
     const alvoML = calcularAlvoML(sku, bling.saldo, estadoMovimento);
     const diferenca = alvoML - ml.qtd;
     if (Math.abs(diferenca) > TOLERANCIA) {
-      console.log(`Divergência SKU ${sku}: Bling=${bling.saldo} alvo=${alvoML} ML=${ml.qtd} (anúncios: ${ml.itens.map((it) => `${it.itemId}=${it.qtd}`).join(', ')})`);
+      console.log(`Divergência SKU ${sku}: Bling=${bling.saldo} alvo=${alvoML} ML=${ml.qtd} (anúncios: ${ml.itens.map((it) => `${it.itemId}${it.variationId ? '/var ' + it.variationId : ''}=${it.qtd}`).join(', ')})`);
       divergencias.push({
         sku,
         nome: bling.nome || ml.nome,
@@ -266,14 +309,38 @@ async function corrigirEstoqueML(accessToken, divergencias, vendidosRecentes) {
       }
     }
 
+    // Variação só desce (CORRIGIR_VARIACAO_PRA_CIMA). Se a divergência é pra
+    // cima, as entradas de variação ficam de fora (anúncio simples do mesmo
+    // SKU, se houver, segue normal).
+    const alvos = d.diferenca > 0 && !CORRIGIR_VARIACAO_PRA_CIMA
+      ? d.itens.filter((it) => !it.variationId)
+      : d.itens;
+    if (alvos.length === 0) {
+      d.corrigido = false;
+      d.corrigidoDetalhe = 'Aumento em variação não é automático (só redução) — a integração do Bling sobe sozinha';
+      console.log(`SKU ${d.sku}: aumento ${d.qtdML}→${d.qtdAlvoML} em variação, não corrigido (só redução é automática)`);
+      continue;
+    }
+
     const resultadosPorItem = [];
-    for (const item of d.itens) {
+    for (const item of alvos) {
       try {
-        await axios.put(
-          `https://api.mercadolibre.com/items/${item.itemId}`,
-          { available_quantity: d.qtdAlvoML },
-          { headers: { Authorization: `Bearer ${accessToken}` } }
-        );
+        // Variação: endpoint da variação individual. NÃO usar PUT /items
+        // com a lista "variations" — o ML apaga as variações que não vierem
+        // na lista.
+        if (item.variationId) {
+          await axios.put(
+            `https://api.mercadolibre.com/items/${item.itemId}/variations/${item.variationId}`,
+            { available_quantity: d.qtdAlvoML },
+            { headers: { Authorization: `Bearer ${accessToken}` } }
+          );
+        } else {
+          await axios.put(
+            `https://api.mercadolibre.com/items/${item.itemId}`,
+            { available_quantity: d.qtdAlvoML },
+            { headers: { Authorization: `Bearer ${accessToken}` } }
+          );
+        }
         resultadosPorItem.push({ itemId: item.itemId, ok: true });
       } catch (err) {
         resultadosPorItem.push({
@@ -462,6 +529,8 @@ async function main() {
     console.error('Erro na caixa-preta do estoque:', err.response?.data || err.message);
   }
 }
+
+module.exports = { skusDoItem, compararEstoques, corrigirEstoqueML };
 
 if (require.main === module) {
   main().catch((err) => {
