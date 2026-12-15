@@ -72,5 +72,5 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add saude-anuncios-estado.json
           git diff --quiet --cached || git commit -m "chore: atualiza estado interno de saude dos anuncios"
-          git pull --rebase
+          git pull --rebase --autostash
           git push
