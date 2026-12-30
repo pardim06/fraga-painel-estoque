@@ -102,7 +102,7 @@
 
     <div id="conteudo"></div>
 
-    <footer>Pergunta sem resposta há mais de 1 hora fica marcada como atrasada (o Mercado Livre pesa o tempo de resposta na conversão). Fora do horário comercial a IA responde sozinha; no horário, ela sugere a resposta e manda pro Telegram pra aprovação.</footer>
+    <footer>Pergunta sem resposta há mais de 1 hora fica marcada como atrasada (o Mercado Livre pesa o tempo de resposta na conversão). A IA só sugere a resposta e manda pro Telegram: nada é publicado sozinho no Mercado Livre, quem responde é sempre uma pessoa.</footer>
   </main>
 </div>
 
@@ -165,10 +165,10 @@
     html += '<div class="span-7" style="display:grid; grid-template-columns:repeat(3,1fr); gap:12px;">';
     html += '<div class="card metrica"><div class="card-titulo">Mais antiga</div><div class="valor ' + (maisAntiga > 60 ? 'alert' : '') + '">' + (lista.length ? espera(maisAntiga) : '—') + '</div>' +
       '<div class="card-rodape" style="margin-top:10px">tempo da pergunta mais velha na fila</div></div>';
-    html += '<div class="card metrica"><div class="card-titulo">Respondidas pela IA</div><div class="valor ok">' + num(auto) + '</div>' +
-      '<div class="card-rodape" style="margin-top:10px">sozinha, fora do horário · 30 dias</div></div>';
+    html += '<div class="card metrica"><div class="card-titulo">Publicadas sozinhas</div><div class="valor ok">' + num(auto) + '</div>' +
+      '<div class="card-rodape" style="margin-top:10px">antes de desligar (30/12) · 30 dias</div></div>';
     html += '<div class="card metrica"><div class="card-titulo">Sugestões enviadas</div><div class="valor">' + num(aguardando) + '</div>' +
-      '<div class="card-rodape" style="margin-top:10px">mandadas pro Telegram pra aprovar · 30 dias</div></div>';
+      '<div class="card-rodape" style="margin-top:10px">rascunhos mandados pro Telegram · 30 dias</div></div>';
     html += '</div></div>';
 
     // ---- fila agora
